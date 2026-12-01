@@ -1,0 +1,2 @@
+# v1.3.5 — Built-in server configuration
+Set repository Actions secret INNOVA_PUBLIC_KEY to the project's sb_publishable_ key before building. Never use service_role or sb_secret_. The project URL is prefilled. Existing saved settings take precedence. Without the secret, manual setup remains available. No database migration. Signing logic unchanged. Build and live tests pending. v1.3.6–1.3.9 are not included.

@@ -32,5 +32,11 @@ internal class SessionVault(context: Context) {
   val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,iv))
   JSONObject(String(cipher.doFinal(Base64.decode(data,Base64.NO_WRAP)),Charsets.UTF_8))
  }.getOrElse { clear(); null }
+ @Synchronized fun rotate(host:String,old:String,next:String):Boolean {
+  val current=read() ?: return false
+  if(current.optString("host")!=host || current.optString("refresh_token")!=old) return false
+  save(host,next)
+  return true
+ }
  @Synchronized fun clear() { prefs.edit().clear().commit() }
 }
