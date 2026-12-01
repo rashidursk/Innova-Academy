@@ -40,3 +40,6 @@ Back navigation and exit confirmation, explicit own-profile lookup, public-key-o
 
 ## v1.1.1 Build Fix
 Use the hosted runner SDK manager directly; install only required SDK packages. No schema changes. APK compilation not verified locally.
+
+## v1.1.2
+UI refresh: green palette, separate module views, bottom navigation, illustrative demo statistics, profile settings, system bar contrast, vector launcher icon and data extraction exclusions. Account linking UI and animated splash deferred. No database migration. Build and runtime testing required.

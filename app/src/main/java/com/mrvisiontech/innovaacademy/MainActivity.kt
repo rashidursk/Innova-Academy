@@ -1,6 +1,8 @@
 package com.mrvisiontech.innovaacademy
 
 import android.os.Bundle
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -32,16 +34,21 @@ class MainActivity : ComponentActivity() {
   var endpoint by remember { mutableStateOf(prefs.getString("endpoint", "").orEmpty()) }; var key by remember { mutableStateOf(prefs.getString("key", "").orEmpty()) }; var email by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }; var error by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }; var selected by remember { mutableStateOf("") }
   var accessToken by remember { mutableStateOf("") }
   var confirmExit by remember { mutableStateOf(false) }
-  BackHandler { when { about -> about=false; selected.isNotEmpty() -> selected=""; config -> config=false; else -> confirmExit=true } }
+  var tab by rememberSaveable { mutableStateOf("Home") }
+  BackHandler { when { about -> about=false; selected.isNotEmpty() -> selected=""; config -> config=false; tab!="Home" -> tab="Home"; else -> confirmExit=true } }
   fun tr(a:String,b:String)=if(bn) a else b
   val menus = mapOf("student" to listOf("Class routine","Attendance","Homework","Study materials","Results","Fees"),"teacher" to listOf("Class routine","My batches","Attendance entry","Homework","Marks entry","Study materials"),"guardian" to listOf("Class routine","My children","Attendance","Results","Fees","Homework","Study materials","Teacher feedback"),"admin" to listOf("Class routine","Admissions","Students","Teachers","Guardians","Classes","Subjects","Batches","Attendance entry","Attendance","Fees","Homework","Study materials","Reports","Notices"))
-  MaterialTheme(colorScheme=if(theme=="Dark" || (theme=="System" && isSystemInDarkTheme())) darkColorScheme(primary=Color(0xFF83D9BC)) else lightColorScheme(primary=Color(0xFF006B54))) {
-   Surface(modifier=Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+  val dark = theme=="Dark" || (theme=="System" && isSystemInDarkTheme())
+  val view=LocalView.current
+  SideEffect { WindowCompat.getInsetsController(window,view).isAppearanceLightStatusBars=!dark; WindowCompat.getInsetsController(window,view).isAppearanceLightNavigationBars=!dark }
+  MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFF83D9BC),primaryContainer=Color(0xFF00513E),onPrimaryContainer=Color(0xFFB5F5DB),secondaryContainer=Color(0xFF234D40)) else lightColorScheme(primary=Color(0xFF006B54),primaryContainer=Color(0xFFD1F5E5),onPrimaryContainer=Color(0xFF00382B),secondaryContainer=Color(0xFFE0F2E9),background=Color(0xFFF7FAF8),surface=Color(0xFFF7FAF8))) {
+   Surface(modifier=Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding()) {
+    key(role,selected,tab) { Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=16.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ Text("INNOVA ACADEMY",style=MaterialTheme.typography.titleLarge); TextButton(onClick={bn=!bn}){Text(if(bn) "EN" else "বাংলা")} }
-    Text("Learn Today, Lead Tomorrow",style=MaterialTheme.typography.bodyMedium)
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("System","Light","Dark").forEach { t -> FilterChip(selected=theme==t,onClick={theme=t},label={Text(t)}) } }
+    if(role.isEmpty()) Text("Learn Today, Lead Tomorrow",style=MaterialTheme.typography.bodyMedium)
+    if(role.isEmpty() || tab=="Profile") Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("System","Light","Dark").forEach { t -> FilterChip(selected=theme==t,onClick={theme=t},label={Text(t)}) } }
     if(confirmExit) AlertDialog(onDismissRequest={confirmExit=false},title={Text(tr("অ্যাপ বন্ধ করবেন?","Exit app?"))},confirmButton={TextButton(onClick={finish()}){Text("OK")}},dismissButton={TextButton(onClick={confirmExit=false}){Text(tr("বাতিল","Cancel"))}})
-    if(about) AlertDialog(onDismissRequest={about=false},title={Text("INNOVA ACADEMY")},text={Text("Version 1.1.1\nDeveloped by MR VisionTech\nCoaching Management & Learning Platform")},confirmButton={TextButton(onClick={about=false}){Text("OK")}})
+    if(about) AlertDialog(onDismissRequest={about=false},title={Text("INNOVA ACADEMY")},text={Text("Version 1.1.2\nDeveloped by MR VisionTech\nCoaching Management & Learning Platform")},confirmButton={TextButton(onClick={about=false}){Text("OK")}})
     if(role.isEmpty()) {
      Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { Text("IA",style=MaterialTheme.typography.displayMedium,fontWeight=FontWeight.Bold); Text(tr("স্বাগতম","Welcome back"),style=MaterialTheme.typography.headlineMedium); Text(tr("আপনার অ্যাকাউন্টে প্রবেশ করুন","Sign in to your academy account")) } }
      TextButton(onClick={config=!config}){Text(if(config) "Hide server settings" else "Server settings")}
@@ -65,11 +72,15 @@ class MainActivity : ComponentActivity() {
      HorizontalDivider(); Text(tr("নমুনা ড্যাশবোর্ড (বাস্তব তথ্য নয়)","Demo dashboards (no real data)"))
      menus.keys.forEach { r -> OutlinedButton(enabled=!busy,onClick={role=r;demo=true;password=""},modifier=Modifier.fillMaxWidth()){Text(r.replaceFirstChar{it.uppercase()})} }
     } else {
+     if(selected.isEmpty() && tab!="Profile" && tab!="Notices") {
      Text(role.replaceFirstChar{it.uppercase()}+" Dashboard",style=MaterialTheme.typography.headlineMedium)
      Text(if(demo) "DEMO • Sample mode" else "Authenticated • Foundation release")
-     Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp)) { Text(tr("আপনার কর্মক্ষেত্র","Your workspace"),style=MaterialTheme.typography.titleLarge); Text(if(demo) tr("নমুনা মোড • বাস্তব তথ্য নয়","Demo mode • No real data") else tr("অ্যাকাউন্ট যাচাই হয়েছে","Account verified")); Text("${menus[role].orEmpty().size} modules") } }
+     Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp)) { Text(tr("স্বাগতম","Welcome back"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold); Text(if(demo) tr("নমুনা মোড • বাস্তব তথ্য নয়","Demo mode • No real data") else tr("অ্যাকাউন্ট যাচাই হয়েছে","Account verified")); Text("${menus[role].orEmpty().size} modules") } }
+     if(demo && tab=="Home") { val stats=when(role){"admin"->listOf("Students" to "248","Teachers" to "12","Attendance" to "94%","Collection" to "₹1,24,000");"teacher"->listOf("Batches" to "3","Classes today" to "2");else->listOf("Attendance" to "94%","Homework due" to "2")}; stats.chunked(2).forEach { pair -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEach { (label,value) -> Card(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text(label,style=MaterialTheme.typography.labelMedium);Text(value,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}}} } }; Text("Illustrative sample figures",style=MaterialTheme.typography.labelSmall) }
      Text(tr("সকল মডিউল","All modules"),style=MaterialTheme.typography.titleLarge)
-     menus[role].orEmpty().chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) { pair.forEach { m -> ElevatedCard(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=100.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(m,style=MaterialTheme.typography.titleMedium);Text(if(m in listOf("Class routine","Attendance","Attendance entry","Fees","Homework","Study materials") || role=="admin" && m in listOf("Admissions","Students","Teachers","Guardians","Classes","Subjects","Batches")) tr("খুলুন","Open") else tr("শীঘ্রই আসছে","Coming soon"),style=MaterialTheme.typography.labelSmall)}} }; if(pair.size==1) Spacer(Modifier.weight(1f)) } }
+     menus[role].orEmpty().chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) { pair.forEach { m -> ElevatedCard(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=76.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(moduleSymbol(m),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.titleLarge);Text(m,style=MaterialTheme.typography.titleMedium);Text(if(m in listOf("Class routine","Attendance","Attendance entry","Fees","Homework","Study materials") || role=="admin" && m in listOf("Admissions","Students","Teachers","Guardians","Classes","Subjects","Batches")) tr("খুলুন","Open") else tr("শীঘ্রই আসছে","Coming soon"),style=MaterialTheme.typography.labelSmall)}} }; if(pair.size==1) Spacer(Modifier.weight(1f)) } }
+     }
+     if(selected.isNotEmpty()) TextButton(onClick={selected=""}){Text("‹ Back to dashboard")}
      if(role=="admin" && selected in listOf("Admissions","Students")) AdmissionPanel(demo,selected=="Admissions",{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
      else if(role=="admin" && selected in listOf("Teachers","Guardians")) key(selected) { DirectoryPanel(selected=="Teachers",demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
      else if(role=="admin" && selected in listOf("Classes","Subjects","Batches")) key(selected) { AcademicPanel(selected,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
@@ -78,11 +89,16 @@ class MainActivity : ComponentActivity() {
      else if(selected=="Fees") FeesPanel(role=="admin",demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
      else if(selected in listOf("Homework","Study materials")) key(selected) { ClassroomPanel(selected,role,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
      else if(selected.isNotEmpty()) AlertDialog(onDismissRequest={selected=""},title={Text(selected)},text={Text(tr("এই মডিউল পরবর্তী সংস্করণে যুক্ত হবে।","This module is planned for a later release."))},confirmButton={TextButton(onClick={selected=""}){Text("OK")}})
-     OutlinedButton(onClick={role="";selected="";demo=false;password="";accessToken=""}){Text(tr("লগ আউট","Sign out"))}
-    }; HorizontalDivider();TextButton(onClick={about=true}){Text("About • MR VisionTech • v1.1.1")}
+     if(selected.isEmpty() && tab=="Notices") Text("Notice board is planned for a later release.")
+     if(selected.isEmpty() && tab=="Profile") { Text("Profile & settings",style=MaterialTheme.typography.headlineSmall); Text(if(demo) "Demo account" else email); OutlinedButton(onClick={role="";selected="";demo=false;password="";accessToken="";tab="Home"}){Text(tr("লগ আউট","Sign out"))}
+     }
+    }; if(role.isEmpty() || tab=="Profile") { HorizontalDivider();TextButton(onClick={about=true}){Text("About • MR VisionTech • v1.1.2")} }
+   } }
+   if(role.isNotEmpty() && selected.isEmpty()) NavigationBar { listOf("Home","Modules","Notices","Profile").forEach { item -> NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Text(when(item){"Home"->"⌂";"Modules"->"▦";"Notices"->"♧";else->"◎"},style=MaterialTheme.typography.titleLarge)},label={Text(item)}) } }
    } }
   }
  }
+ private fun moduleSymbol(m:String)=when(m){"Fees"->"₹";"Attendance","Attendance entry"->"✓";"Class routine"->"▦";"Homework","Study materials"->"▤";"Results","Reports","Marks entry"->"▥";"Notices"->"♧";else->"◎"}
  private fun validPublicKey(key:String):Boolean {
   if(key.startsWith("sb_publishable_")) return true
   return runCatching { JSONObject(String(Base64.decode(key.split(".")[1],Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)).optString("role")=="anon" }.getOrDefault(false)
