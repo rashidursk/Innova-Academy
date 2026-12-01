@@ -13,7 +13,7 @@ import java.util.UUID
  val scope=rememberCoroutineScope()
  fun uuid(s:String)=runCatching{UUID.fromString(s.trim()).toString()==s.trim().lowercase()}.getOrDefault(false)
  Text("Account & Allocation Management",style=MaterialTheme.typography.headlineSmall)
- Text("Create authentication users in Supabase first. Use existing record UUIDs. No passwords are collected here.")
+ Text("Advanced Manual Linking: use existing Auth and directory UUIDs. Use Create Login Account above for new invitations.")
  actions.forEach{(k,v)->Row{RadioButton(action==k,{action=k;a="";b="";status=""},enabled=!busy);Text(v)}}
  if(action in listOf("profile","link")) listOf("student","teacher","guardian").forEach{r->Row{RadioButton(role==r,{role=r},enabled=!busy);Text(r)}}
  OutlinedTextField(a,{a=it},label={Text(when(action){"profile","link"->"Authentication User UUID";"student_batch"->"Student Record UUID";"guardian_child"->"Guardian Record UUID";else->"Teacher Record UUID"})},modifier=Modifier.fillMaxWidth(),enabled=!busy,singleLine=true)

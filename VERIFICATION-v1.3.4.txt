@@ -1,0 +1,8 @@
+Authoring checks performed:
+- Kotlin PSI syntax parsing: 20 files, zero syntax errors (not Android type checking or compilation).
+- TypeScript transpile syntax diagnostics: zero (not Supabase/Deno integration testing).
+- Existing v1.3.1 file inventory retained; old schema.sql byte prefix unchanged.
+- GitHub Actions YAML parses; workflow identical except the APK/artifact version strings.
+- Version code 36, package com.mrvisiontech.innovaacademy.
+Not performed: Android Gradle compilation/lint, APK installation or signature verification on new APK, PostgreSQL migration execution, Deno runtime, live Supabase, SMTP delivery, role isolation tests.
+See ACCOUNT_SETUP.md for deployment and test checklist.

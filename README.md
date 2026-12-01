@@ -76,3 +76,6 @@ English UI label capitalization pass; menu identifiers updated consistently acro
 
 ## v1.3.0 initial authentication upgrade
 Encrypted refresh token storage using Android Keystore AES-GCM, startup refresh and active profile validation, local sign-out and best-effort server logout. Existing password recovery request retained; reset completion requires configured Supabase recovery flow. No new migration. Active-session automatic refresh, offline sync and full RLS audit are pending. Build and live testing required. For first admin create user in Supabase Authentication, then insert their UUID into public.profiles with role admin in SQL Editor. Never embed service_role or secret keys. Back up before applying any existing migrations.
+
+## v1.3.4 Academy & Account Management
+Academy settings, admin-only email invitations with directory linking, in-app OTP activation and password recovery. See ACCOUNT_SETUP.md for additive migration, owner-only first administrator bootstrap, Edge Function deployment and required email templates. Permanent signing is retained (only APK/artifact version names changed). APK and live Supabase tests pending.
