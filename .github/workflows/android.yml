@@ -24,10 +24,35 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle assembleDebug lintDebug --stacktrace
+      - name: Permanently sign APK
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          for var in KEYSTORE_BASE64 KS_PASS KEY_ALIAS KEY_PASS CERT_SHA256; do
+            if [[ -z "${!var}" ]]; then echo "Missing signing secret: $var"; exit 1; fi
+          done
+          umask 077
+          KS=$(mktemp "$RUNNER_TEMP/innova.XXXXXX")
+          trap 'rm -f "$KS"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KS"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
+          mkdir -p signed
+          "$SIGNER" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out signed/INNOVA-ACADEMY-v1.3.1.apk app/build/outputs/apk/debug/app-debug.apk
+          actual=$("$SIGNER" verify --verbose --print-certs signed/INNOVA-ACADEMY-v1.3.1.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          expected=$(printf '%s' "$CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$actual" == "$expected" ]] || { echo 'Signing certificate mismatch'; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
-          name: INNOVA-ACADEMY-v1.1.1-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: INNOVA-ACADEMY-v1.3.1-signed
+          path: signed/*.apk
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

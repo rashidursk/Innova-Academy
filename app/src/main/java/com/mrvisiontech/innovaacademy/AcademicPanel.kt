@@ -24,7 +24,7 @@ fun AcademicPanel(kind:String,demo:Boolean,close:()->Unit,api:(String,String?)->
  if(demo) Text("Demo only • temporary records; class linking requires cloud")
  if(form){
  fields.forEachIndexed{i,f->OutlinedTextField(values[i],{values[i]=it},label={Text(f.replace('_',' '))},modifier=Modifier.fillMaxWidth(),enabled=!busy)}
- if(kind=="Batches"&&!demo){Text("Select class");classes.filter{it.optBoolean("active")||it.optString("id")==classId}.forEach{c->Row{RadioButton(classId==c.optString("id"),{classId=c.optString("id")},enabled=!busy);Text(c.optString("name"))}}}
+ if(kind=="Batches"&&!demo){Text("Select Class");classes.filter{it.optBoolean("active")||it.optString("id")==classId}.forEach{c->Row{RadioButton(classId==c.optString("id"),{classId=c.optString("id")},enabled=!busy);Text(c.optString("name"))}}}
  Row{Checkbox(active,{active=it},enabled=!busy);Text("Active")}
  val valid=values[0].isNotBlank() && (kind!="Batches" || ((demo||classId.isNotBlank()) && (values[3].toIntOrNull()?:0)>0 && values[4].toBigDecimalOrNull()?.let{it.signum()>=0 && it<=java.math.BigDecimal("9999999999.99")}==true && values[1].isNotBlank()))
  Button(enabled=valid&&!busy,onClick={val data=JSONObject();fields.forEachIndexed{i,f->data.put(f,values[i].trim())};data.put("active",active);if(kind=="Batches")data.put("class_id",classId);val id=editing;task{if(demo){data.put("id",id.ifBlank{UUID.randomUUID().toString()});rows=rows.filter{it.optString("id")!=id}+data}else{withContext(Dispatchers.IO){api("/rest/v1/rpc/save_academic",JSONObject().put("p_kind",table).put("p_id",if(id.isBlank())JSONObject.NULL else id).put("p_data",data).toString())};reload()};form=false;status="Saved"}}){Text("Save")}

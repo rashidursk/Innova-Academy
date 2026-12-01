@@ -16,20 +16,20 @@ import java.math.BigDecimal
  suspend fun refresh(){rows=items(JSONArray(call("fee_list")));if(admin)students=items(JSONArray(call("fee_students")))}
  fun task(action:suspend ()->Unit){busy=true;msg="";scope.launch{try{action()}catch(e:Exception){msg="Operation failed. Check connection, permissions and values. For an uncertain payment, retry the same request."}finally{busy=false}}}
  LaunchedEffect(Unit){if(!demo)task{refresh()}}
- HorizontalDivider();Text("Fees & payments",style=MaterialTheme.typography.headlineSmall)
+ HorizontalDivider();Text("Fees & Payments",style=MaterialTheme.typography.headlineSmall)
  if(demo)Text("Demo mode: cloud fees disabled")
  if(admin&&!demo){
- Text("Create fee charge")
+ Text("Create Fee Charge")
  FeeChoice("Student",students.map{it.getString("id") to it.getString("name")},student,!busy){student=it;amount=students.first{r->r.getString("id")==it}.optString("monthly_fee")}
  FeeChoice("Type",listOf("Monthly","Admission").map{it to it},kind,!busy){kind=it}
- OutlinedTextField(period,{period=it},label={Text("Fee month (YYYY-MM)")},enabled=!busy)
+ OutlinedTextField(period,{period=it},label={Text("Fee Month (YYYY-MM)")},enabled=!busy)
  OutlinedTextField(amount,{amount=it},label={Text("Amount (INR)")},enabled=!busy)
- OutlinedTextField(discount,{discount=it},label={Text("Discount / scholarship")},enabled=!busy)
- Button(enabled=!busy&&student.isNotBlank()&&runCatching{YearMonth.parse(period);val a=BigDecimal(amount);val d=BigDecimal(discount);a>BigDecimal.ZERO&&d>=BigDecimal.ZERO&&d<=a&&a.scale()<=2&&d.scale()<=2}.getOrDefault(false),onClick={task{call("fee_create",JSONObject().put("p_student",student).put("p_period",YearMonth.parse(period).atDay(1).toString()).put("p_kind",kind).put("p_amount",amount).put("p_discount",discount));refresh();msg="Charge saved"}}){Text("Create charge")}
- if(charge.isNotEmpty()||pending!=null){Text("Record payment")
- OutlinedTextField(payment,{payment=it},label={Text("Payment amount (INR)")},enabled=!busy&&pending==null)
+ OutlinedTextField(discount,{discount=it},label={Text("Discount / Scholarship")},enabled=!busy)
+ Button(enabled=!busy&&student.isNotBlank()&&runCatching{YearMonth.parse(period);val a=BigDecimal(amount);val d=BigDecimal(discount);a>BigDecimal.ZERO&&d>=BigDecimal.ZERO&&d<=a&&a.scale()<=2&&d.scale()<=2}.getOrDefault(false),onClick={task{call("fee_create",JSONObject().put("p_student",student).put("p_period",YearMonth.parse(period).atDay(1).toString()).put("p_kind",kind).put("p_amount",amount).put("p_discount",discount));refresh();msg="Charge saved"}}){Text("Create Charge")}
+ if(charge.isNotEmpty()||pending!=null){Text("Record Payment")
+ OutlinedTextField(payment,{payment=it},label={Text("Payment Amount (INR)")},enabled=!busy&&pending==null)
  FeeChoice("Method",listOf("Cash","UPI","Bank").map{it to it},method,!busy&&pending==null){method=it}
- Button(enabled=!busy&&(pending!=null||runCatching{BigDecimal(payment)>BigDecimal.ZERO&&BigDecimal(payment).scale()<=2}.getOrDefault(false)),onClick={val data=pending?:JSONObject().put("p_id",paymentId).put("p_charge",charge).put("p_amount",payment).put("p_method",method);pending=data;task{call("fee_pay",data);pending=null;paymentId=UUID.randomUUID().toString();charge="";payment="";refresh();msg="Payment recorded"}}){Text(if(pending==null)"Record payment" else "Retry same payment")}
+ Button(enabled=!busy&&(pending!=null||runCatching{BigDecimal(payment)>BigDecimal.ZERO&&BigDecimal(payment).scale()<=2}.getOrDefault(false)),onClick={val data=pending?:JSONObject().put("p_id",paymentId).put("p_charge",charge).put("p_amount",payment).put("p_method",method);pending=data;task{call("fee_pay",data);pending=null;paymentId=UUID.randomUUID().toString();charge="";payment="";refresh();msg="Payment recorded"}}){Text(if(pending==null)"Record Payment" else "Retry same payment")}
  }
  }
  TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}

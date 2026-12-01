@@ -22,7 +22,7 @@ import java.time.LocalDate
  ClassroomChoice("Batch",items(options.optJSONArray("batches")),batch,!busy){batch=it}
  ClassroomChoice("Subject",items(options.optJSONArray("subjects")),subject,!busy){subject=it}
  OutlinedTextField(title,{title=it},label={Text("Title")},modifier=Modifier.fillMaxWidth())
- OutlinedTextField(body,{body=it},label={Text("Instructions / notes")},modifier=Modifier.fillMaxWidth())
+ OutlinedTextField(body,{body=it},label={Text("Instructions / Notes")},modifier=Modifier.fillMaxWidth())
  if(kind=="Homework")OutlinedTextField(deadline,{deadline=it},label={Text("Deadline (YYYY-MM-DD)")})
  Button(enabled=!busy&&batch.isNotBlank()&&subject.isNotBlank()&&title.isNotBlank()&&body.isNotBlank()&&(kind!="Homework"||runCatching{LocalDate.parse(deadline)}.isSuccess),onClick={task{call("classroom_create",JSONObject().put("p_batch",batch).put("p_subject",subject).put("p_kind",kind).put("p_title",title.trim()).put("p_body",body.trim()).put("p_deadline",if(kind=="Homework")deadline else JSONObject.NULL));title="";body="";refresh();msg="Published"}}){Text("Publish")}
  }

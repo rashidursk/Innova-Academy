@@ -70,3 +70,9 @@ Persistent language/theme preferences, translated navigation, profile card, link
 
 ## 1.2.9
 Admission date picker, demo class/batch choices, sample admission and weekly routine, compact module cards. Live class/batch dropdown and other demo modules remain unchanged. Build not tested.
+
+## 1.2.10
+English UI label capitalization pass; menu identifiers updated consistently across Kotlin sources. No database changes. Android compilation and live testing pending.
+
+## v1.3.0 initial authentication upgrade
+Encrypted refresh token storage using Android Keystore AES-GCM, startup refresh and active profile validation, local sign-out and best-effort server logout. Existing password recovery request retained; reset completion requires configured Supabase recovery flow. No new migration. Active-session automatic refresh, offline sync and full RLS audit are pending. Build and live testing required. For first admin create user in Supabase Authentication, then insert their UUID into public.profiles with role admin in SQL Editor. Never embed service_role or secret keys. Back up before applying any existing migrations.
