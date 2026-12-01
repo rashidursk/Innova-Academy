@@ -16,7 +16,7 @@ import java.util.UUID
 @Composable
 fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(String,String?)->String) {
  val scope=rememberCoroutineScope()
- var records by remember { mutableStateOf(listOf<JSONObject>()) }
+ var records by remember { mutableStateOf(if(demo) listOf(JSONObject().put("id","demo-1").put("name","Sample Student").put("student_code","IA-DEMO-01").put("guardian","Sample Guardian").put("phone","").put("class_name","VIII").put("batch","Morning").put("admission_date",LocalDate.now().toString()).put("monthly_fee","500").put("active",true)) else emptyList()) }
  var form by remember { mutableStateOf(initialForm) }
  var editing by remember { mutableStateOf("") }
  var query by remember { mutableStateOf("") }
@@ -33,7 +33,7 @@ fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(Strin
  Text(if(form) "Student admission" else "Student directory",style=MaterialTheme.typography.headlineSmall)
  if(demo) Text("Demo only • Records disappear when this panel closes")
  if(form){
-  fields.forEachIndexed { i,_ -> OutlinedTextField(values[i],{values[i]=it},label={Text(labels[i])},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy) }
+  fields.forEachIndexed { i,_ -> if(i==5) AcademyDateField(values[i],!busy){values[i]=it} else if(demo && i in 3..4) AcademyChoice(labels[i],values[i],if(i==3) listOf("VI","VII","VIII","IX","X") else listOf("Morning","Evening"),!busy){values[i]=it} else OutlinedTextField(values[i],{values[i]=it},label={Text(labels[i])},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy) }
   Row { Checkbox(active,{active=it},enabled=!busy);Text("Active student") }
   Button(enabled=!busy,onClick={
    val fee=values[6].toBigDecimalOrNull();val date=runCatching{LocalDate.parse(values[5])}.getOrNull()

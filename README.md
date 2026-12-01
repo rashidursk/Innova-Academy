@@ -64,3 +64,9 @@ Admin ID card preview for active students and teachers, local optional photo, QR
 
 ## v1.2.0 cumulative (includes v1.1.9)
 Existing fee payment rows can export individual PDF receipts via Android document picker. Current outstanding is explicitly not a historical balance. Admin Reports supports month selection, active directory totals, attendance counts, fee charge/discount/payment/due totals by charge month (not cash received during month), and exam publication counts. Demo figures are illustrative. Existing deployments apply reports_migration.sql after prior migrations; fresh deployments use schema.sql. No destructive changes. APK compilation and live Supabase tests not performed here. PDF sharing/direct printing and historical balance snapshots are not implemented.
+
+## v1.2.6
+Persistent language/theme preferences, translated navigation, profile card, linked batch/child read-only views. Apply account_views_migration.sql after earlier migrations. Full translation, profile editing and persistent authentication are pending.
+
+## 1.2.9
+Admission date picker, demo class/batch choices, sample admission and weekly routine, compact module cards. Live class/batch dropdown and other demo modules remain unchanged. Build not tested.

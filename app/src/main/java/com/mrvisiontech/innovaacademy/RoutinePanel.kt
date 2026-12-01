@@ -15,9 +15,9 @@ import java.time.LocalDate
  suspend fun call(name:String,data:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$name",data.toString())}
  suspend fun refresh(){rows=items(JSONArray(call("routine_list")));if(admin)options=JSONObject(call("routine_options"))}
  fun task(action:suspend ()->Unit){busy=true;msg="";scope.launch{try{action()}catch(e:Exception){msg="Operation failed. Check permissions, schema and schedule conflicts."}finally{busy=false}}}
- LaunchedEffect(Unit){if(!demo)task{refresh()}}
+ LaunchedEffect(Unit){if(!demo)task{refresh()} else rows=(1..6).map{d->JSONObject().put("weekday",d).put("starts","09:00").put("ends","10:00").put("batch","Morning").put("subject",if(d%2==0)"English" else "Mathematics").put("teacher","Sample Teacher")}}
  HorizontalDivider();Text("Class routine",style=MaterialTheme.typography.headlineSmall)
- if(demo)Text("Demo mode: cloud routine disabled")
+ if(demo)Text("Demo mode: sample weekly routine")
  if(admin&&!demo){
  Text(if(id.isEmpty())"New weekly class" else "Edit weekly class")
  RoutineChoice("Batch",items(options.optJSONArray("batches")),batch,!busy){batch=it}
@@ -30,7 +30,7 @@ import java.time.LocalDate
  TextButton(enabled=!busy,onClick={id="";cancelled=false}){Text("New slot")}
  }
  Row{FilterChip(today,{today=!today},label={Text("Today only")});TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}}
- rows.filter{!today||it.optInt("weekday")==LocalDate.now().dayOfWeek.value}.forEach{r->Card(Modifier.fillMaxWidth()){Column{Text("${days[r.getInt("weekday")-1]} • ${r.optString("starts")}–${r.optString("ends")}");Text("${r.optString("batch")} • ${r.optString("subject")} • ${r.optString("teacher")}");if(r.optBoolean("cancelled"))Text("Cancelled");if(admin)TextButton(enabled=!busy,onClick={id=r.getString("id");batch=r.getString("batch_id");teacher=r.getString("teacher_id");subject=r.getString("subject_id");day=r.getInt("weekday");start=r.getString("starts");end=r.getString("ends");cancelled=r.getBoolean("cancelled")}){Text("Edit / reschedule")}}}}
+ rows.filter{!today||it.optInt("weekday")==LocalDate.now().dayOfWeek.value}.forEach{r->Card(Modifier.fillMaxWidth()){Column{Text("${days[r.getInt("weekday")-1]} • ${r.optString("starts")}–${r.optString("ends")}");Text("${r.optString("batch")} • ${r.optString("subject")} • ${r.optString("teacher")}");if(r.optBoolean("cancelled"))Text("Cancelled");if(admin&&!demo)TextButton(enabled=!busy,onClick={id=r.getString("id");batch=r.getString("batch_id");teacher=r.getString("teacher_id");subject=r.getString("subject_id");day=r.getInt("weekday");start=r.getString("starts");end=r.getString("ends");cancelled=r.getBoolean("cancelled")}){Text("Edit / reschedule")}}}}
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg);OutlinedButton(enabled=!busy,onClick=close){Text("Close")}
 }
 @Composable private fun RoutineChoice(label:String,items:List<JSONObject>,selected:String,enabled:Boolean,choose:(String)->Unit){var open by remember{mutableStateOf(false)};Box{OutlinedButton(enabled=enabled,onClick={open=true}){Text("$label: ${items.firstOrNull{it.optString("id")==selected}?.optString("name")?:"Select"}")};DropdownMenu(open,{open=false}){items.forEach{item->DropdownMenuItem(text={Text(item.optString("name"))},onClick={choose(item.getString("id"));open=false})}}}}
