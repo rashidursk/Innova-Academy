@@ -1,0 +1,1 @@
+Student directory now opens a read-only detail card before editing. Admin-only summary RPC counts recorded attendance sessions and reports linked profile status (not email activation). Run student_profile_migration.sql in Supabase before testing. No table changes. Roll number not added because existing admissions schema lacks that field. APK and live RPC not tested.

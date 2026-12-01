@@ -9,21 +9,66 @@ import org.json.*
 import java.time.LocalDate
 
 @Composable fun AttendancePanel(entry:Boolean,demo:Boolean,close:()->Unit,api:(String,String?)->String){
- val scope=rememberCoroutineScope(); var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("")};var day by remember{mutableStateOf(LocalDate.now().toString())};var batch by remember{mutableStateOf("")};var loadedDay by remember{mutableStateOf("")};var loadedBatch by remember{mutableStateOf("")};var batches by remember{mutableStateOf(emptyList<JSONObject>())};var rows by remember{mutableStateOf(emptyList<JSONObject>())};val marks=remember{mutableStateMapOf<String,String>()};val statuses=listOf("Present","Absent","Late","Leave")
+ val scope=rememberCoroutineScope()
+ var busy by remember{mutableStateOf(false)}; var message by remember{mutableStateOf("")}
+ var day by remember{mutableStateOf(LocalDate.now().toString())}; var batch by remember{mutableStateOf("")}
+ var loadedDay by remember{mutableStateOf("")}; var loadedBatch by remember{mutableStateOf("")}
+ var batches by remember{mutableStateOf(emptyList<JSONObject>())}; var rows by remember{mutableStateOf(emptyList<JSONObject>())}
+ val marks=remember{mutableStateMapOf<String,String>()}; val original=remember{mutableStateMapOf<String,String>()}
+ val statuses=listOf("Present","Absent","Late","Leave")
+ var search by remember{mutableStateOf("")}; var filter by remember{mutableStateOf("All")}; var historyBatch by remember{mutableStateOf("All")}; var historyDay by remember{mutableStateOf("")}
+ var confirm by remember{mutableStateOf<(() -> Unit)?>(null)}
+ val dirty=entry && marks.toMap()!=original.toMap()
+ fun change(action:()->Unit){if(dirty)confirm=action else action()}
+ fun clearRoster(){rows=emptyList();marks.clear();original.clear();loadedDay="";loadedBatch="";search="";filter="All"}
  suspend fun rpc(name:String,data:JSONObject=JSONObject()):List<JSONObject> = withContext(Dispatchers.IO){val a=JSONArray(api("/rest/v1/rpc/$name",data.toString()));(0 until a.length()).map{a.getJSONObject(it)}}
- fun task(action:suspend ()->Unit){busy=true;message="";scope.launch{try{action()}catch(e:Exception){message="Operation failed. Check account links, permissions and schema."}finally{busy=false}}}
- LaunchedEffect(Unit){if(!demo)task{if(entry)batches=rpc("attendance_batches") else rows=rpc("attendance_history")}}
+ fun task(action:suspend ()->Unit){if(busy)return;busy=true;message="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){message="Operation failed. Check connection, account links, permissions and schema."}finally{busy=false}}}
+ fun refresh(){task{if(entry)batches=rpc("attendance_batches") else rows=rpc("attendance_history")}}
+ LaunchedEffect(Unit){if(!demo)refresh()}
  HorizontalDivider();Text(if(entry)"Attendance Entry" else "Attendance History",style=MaterialTheme.typography.headlineSmall)
  if(demo)Text("Demo mode: cloud attendance disabled")
+ TextButton(enabled=!busy&&!demo,onClick={refresh()}){Text("Refresh ${if(entry) "Batches" else "History"}")}
  if(entry){
- batches.forEach{b->Row{RadioButton(batch==b.optString("id"),{batch=b.optString("id");rows=emptyList();marks.clear()},enabled=!busy);Text(b.optString("name"))}}
- OutlinedTextField(day,{day=it;rows=emptyList();marks.clear()},label={Text("Date (YYYY-MM-DD)")},enabled=!busy)
- Button(enabled=!busy&&!demo&&batch.isNotBlank()&&runCatching{LocalDate.parse(day)<=LocalDate.now()}.getOrDefault(false),onClick={task{rows=emptyList();marks.clear();rows=rpc("attendance_roster",JSONObject().put("p_batch",batch).put("p_day",day));loadedDay=day;loadedBatch=batch;rows.forEach{marks[it.getString("id")]=it.optString("status")};if(rows.isEmpty())message="No allocated students"}}){Text("Load Roster")}
- if(rows.isNotEmpty()){
- TextButton(enabled=!busy,onClick={rows.forEach{marks[it.getString("id")]="Present"}}){Text("Mark All Present")}
- rows.forEach{r->val id=r.getString("id");Text(r.optString("name"));statuses.chunked(2).forEach{pair->Row{pair.forEach{s->FilterChip(selected=marks[id]==s,onClick={marks[id]=s},enabled=!busy,label={Text(s)})}}}}
- Button(enabled=!busy&&loadedDay==day&&loadedBatch==batch&&rows.all{marks[it.getString("id")] in statuses},onClick={val data=JSONArray();rows.forEach{data.put(JSONObject().put("id",it.getString("id")).put("status",marks[it.getString("id")]))};task{withContext(Dispatchers.IO){api("/rest/v1/rpc/save_attendance",JSONObject().put("p_batch",batch).put("p_day",day).put("p_rows",data).toString())};message="Attendance saved"}}){Text("Save Attendance")}
+ if(batches.isEmpty()&&!busy)Text("No allocated batches")
+ batches.forEach{b->Row{RadioButton(batch==b.optString("id"),{if(batch!=b.optString("id"))change{batch=b.optString("id");clearRoster()}},enabled=!busy);Text(b.optString("name"))}}
+ OutlinedTextField(day,{value->if(value!=day)change{day=value;clearRoster()}},label={Text("Date (YYYY-MM-DD)")},enabled=!busy,singleLine=true)
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){TextButton(enabled=!busy,onClick={change{day=LocalDate.now().toString();clearRoster()}}){Text("Today")};TextButton(enabled=!busy,onClick={change{day=LocalDate.now().minusDays(1).toString();clearRoster()}}){Text("Yesterday")}}
+ val validDay=runCatching{LocalDate.parse(day)<=LocalDate.now()}.getOrDefault(false)
+ if(!validDay)Text("Enter a valid date, not in the future",color=MaterialTheme.colorScheme.error)
+ Button(enabled=!busy&&!demo&&batch.isNotBlank()&&validDay,onClick={change{task{val fetched=rpc("attendance_roster",JSONObject().put("p_batch",batch).put("p_day",day));clearRoster();rows=fetched;loadedDay=day;loadedBatch=batch;rows.forEach{val id=it.getString("id");val status=it.optString("status");marks[id]=status;original[id]=status};if(rows.isEmpty())message="No allocated students"}}}){Text("Load Roster")}
  }
- }else{TextButton(enabled=!busy&&!demo,onClick={task{rows=rpc("attendance_history")}}){Text("Refresh")};rows.forEach{r->Text("${r.optString("day")} • ${r.optString("name")} • ${r.optString("batch")} • ${r.optString("status")}")}}
- if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(message.isNotBlank())Text(message);OutlinedButton(enabled=!busy,onClick=close){Text("Close")}
+ if(rows.isNotEmpty()){
+ val visible=rows.filter{r->val status=if(entry)marks[r.getString("id")].orEmpty() else r.optString("status");(filter=="All"||filter==status||(filter=="Unmarked"&&status !in statuses))&&(r.optString("name").contains(search.trim(),true)||(!entry&&r.optString("batch").contains(search.trim(),true)))&&(entry||((historyBatch=="All"||r.optString("batch")==historyBatch)&&(historyDay.isBlank()||r.optString("day").startsWith(historyDay.trim()))))}
+ val summary=if(entry)rows.map{marks[it.getString("id")].orEmpty()} else visible.map{it.optString("status")}
+ Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+ Text(if(entry)"Roster Summary" else "Filtered History Summary",style=MaterialTheme.typography.titleMedium)
+ Text("Total: ${summary.size}  •  Present: ${summary.count{it=="Present"}}  •  Absent: ${summary.count{it=="Absent"}}")
+ Text("Late: ${summary.count{it=="Late"}}  •  Leave: ${summary.count{it=="Leave"}}")
+ if(entry){Text("Unmarked: ${summary.count{it !in statuses}}");LinearProgressIndicator(progress={summary.count{it in statuses}.toFloat()/summary.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())}
+ }}
+ OutlinedTextField(search,{search=it},label={Text("Search Student")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
+ (listOf("All")+statuses+if(entry)listOf("Unmarked") else emptyList()).chunked(3).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){pair.forEach{s->FilterChip(selected=filter==s,onClick={filter=s},enabled=!busy,label={Text(s)})}}}
+ if(!entry){
+ OutlinedTextField(historyDay,{historyDay=it},label={Text("Date / Month (YYYY-MM-DD / YYYY-MM)")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
+ Text("Batch Filter: $historyBatch")
+ (listOf("All")+rows.map{it.optString("batch")}.distinct().sorted()).forEach{b->Row{RadioButton(historyBatch==b,{historyBatch=b},enabled=!busy);Text(b)}}
+ Text("Latest ${rows.size} available records (server limit: 1,000)")
+ }
+ TextButton(enabled=!busy,onClick={search="";filter="All";historyDay="";historyBatch="All"}){Text("Reset Filters")}
+ if(entry){
+ TextButton(enabled=!busy,onClick={rows.forEach{val id=it.getString("id");if(marks[id] !in statuses)marks[id]="Present"}}){Text("Mark Unmarked Present")}
+ TextButton(enabled=!busy,onClick={confirm={rows.forEach{marks[it.getString("id")]="Present"}}}){Text("Mark All Present")}
+ if(dirty)Text("Unsaved Changes",color=MaterialTheme.colorScheme.primary)
+ }
+ Text("Showing ${visible.size} of ${rows.size}")
+ if(visible.isEmpty())Text("No matching records")
+ visible.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
+ Text(r.optString("name"),style=MaterialTheme.typography.titleMedium)
+ if(entry){val id=r.getString("id");statuses.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){pair.forEach{s->FilterChip(selected=marks[id]==s,onClick={marks[id]=s},enabled=!busy,label={Text(s)})}}}}else Text("${r.optString("day")} • ${r.optString("batch")} • ${r.optString("status")}")
+ }}}
+ if(entry)Button(enabled=!busy&&dirty&&loadedDay==day&&loadedBatch==batch&&rows.all{marks[it.getString("id")] in statuses},onClick={val data=JSONArray();rows.forEach{data.put(JSONObject().put("id",it.getString("id")).put("status",marks[it.getString("id")]))};task{withContext(Dispatchers.IO){api("/rest/v1/rpc/save_attendance",JSONObject().put("p_batch",batch).put("p_day",day).put("p_rows",data).toString())};original.clear();original.putAll(marks);message="Attendance saved"}}){Text("Save Attendance")}
+ }else if(!entry&&!busy&&!demo)Text("No attendance records available")
+ if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(message.isNotBlank())Text(message)
+ OutlinedButton(enabled=!busy,onClick={change(close)}){Text("Close")}
+ confirm?.let{action->AlertDialog(onDismissRequest={confirm=null},title={Text("Confirm Change")},text={Text("This action may replace unsaved attendance marks. Continue?")},confirmButton={TextButton(onClick={confirm=null;action()}){Text("Continue")}},dismissButton={TextButton(onClick={confirm=null}){Text("Cancel")}})}
 }

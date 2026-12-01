@@ -46,13 +46,13 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
           mkdir -p signed
-          "$SIGNER" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out signed/INNOVA-ACADEMY-v1.3.6.apk app/build/outputs/apk/debug/app-debug.apk
-          actual=$("$SIGNER" verify --verbose --print-certs signed/INNOVA-ACADEMY-v1.3.6.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          "$SIGNER" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out signed/INNOVA-ACADEMY-v1.4.5.apk app/build/outputs/apk/debug/app-debug.apk
+          actual=$("$SIGNER" verify --verbose --print-certs signed/INNOVA-ACADEMY-v1.4.5.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
           expected=$(printf '%s' "$CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
           [[ "$actual" == "$expected" ]] || { echo 'Signing certificate mismatch'; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
-          name: INNOVA-ACADEMY-v1.3.6-signed
+          name: INNOVA-ACADEMY-v1.4.5-signed
           path: signed/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4

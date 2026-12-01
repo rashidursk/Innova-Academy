@@ -1,0 +1,2 @@
+# v1.4.3 — Advanced Guardian Management
+Guardian profile, relationship/status/link filters, alphabetical sorting, loaded record counts, linked student names and codes, and discard confirmation. Existing save_directory and set_guardian_link RPCs unchanged. No new migration. Counts and filters cover loaded rows only; demo has no cloud links. APK build and live testing pending. Prior migrations still required if not applied.

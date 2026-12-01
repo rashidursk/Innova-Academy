@@ -1,0 +1,2 @@
+# v1.4.4 Academic Directory
+Class, subject and batch directory status counts, search, status filter, sorting, reset and empty state. Batch class and session filters, linked class label, capacity and fee sorting, active listed capacity total. Cancel/close in form prompts to discard; refresh commits loaded lists together. Existing save RPC, database schema and signing retained. Counts refer to fetched rows, capacity is not enrollment. No new migration. Build and live tests pending.

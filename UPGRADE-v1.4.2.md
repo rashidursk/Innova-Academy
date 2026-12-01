@@ -1,0 +1,2 @@
+# v1.4.2 — Teacher Management
+Teacher directory: loaded record counts, status/subject/batch filters, name sorting, reset, dedicated read-only profile with edit entry, unsaved form confirmation. Uses existing teacher fields and RPC; no new migration. Subject and batch are legacy text fields, not relational assignments. Prior student_profile_migration.sql still required if not applied. No changes to signing secrets or database. Android build and device tests pending.
