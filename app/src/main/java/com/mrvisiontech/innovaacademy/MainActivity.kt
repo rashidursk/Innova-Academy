@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
     Text("Learn Today, Lead Tomorrow",style=MaterialTheme.typography.bodyMedium)
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("System","Light","Dark").forEach { t -> FilterChip(selected=theme==t,onClick={theme=t},label={Text(t)}) } }
     if(confirmExit) AlertDialog(onDismissRequest={confirmExit=false},title={Text(tr("অ্যাপ বন্ধ করবেন?","Exit app?"))},confirmButton={TextButton(onClick={finish()}){Text("OK")}},dismissButton={TextButton(onClick={confirmExit=false}){Text(tr("বাতিল","Cancel"))}})
-    if(about) AlertDialog(onDismissRequest={about=false},title={Text("INNOVA ACADEMY")},text={Text("Version 1.1.0\nDeveloped by MR VisionTech\nCoaching Management & Learning Platform")},confirmButton={TextButton(onClick={about=false}){Text("OK")}})
+    if(about) AlertDialog(onDismissRequest={about=false},title={Text("INNOVA ACADEMY")},text={Text("Version 1.1.1\nDeveloped by MR VisionTech\nCoaching Management & Learning Platform")},confirmButton={TextButton(onClick={about=false}){Text("OK")}})
     if(role.isEmpty()) {
      Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { Text("IA",style=MaterialTheme.typography.displayMedium,fontWeight=FontWeight.Bold); Text(tr("স্বাগতম","Welcome back"),style=MaterialTheme.typography.headlineMedium); Text(tr("আপনার অ্যাকাউন্টে প্রবেশ করুন","Sign in to your academy account")) } }
      TextButton(onClick={config=!config}){Text(if(config) "Hide server settings" else "Server settings")}
@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
      else if(selected in listOf("Homework","Study materials")) key(selected) { ClassroomPanel(selected,role,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
      else if(selected.isNotEmpty()) AlertDialog(onDismissRequest={selected=""},title={Text(selected)},text={Text(tr("এই মডিউল পরবর্তী সংস্করণে যুক্ত হবে।","This module is planned for a later release."))},confirmButton={TextButton(onClick={selected=""}){Text("OK")}})
      OutlinedButton(onClick={role="";selected="";demo=false;password="";accessToken=""}){Text(tr("লগ আউট","Sign out"))}
-    }; HorizontalDivider();TextButton(onClick={about=true}){Text("About • MR VisionTech • v1.1.0")}
+    }; HorizontalDivider();TextButton(onClick={about=true}){Text("About • MR VisionTech • v1.1.1")}
    } }
   }
  }

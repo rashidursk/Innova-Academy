@@ -37,3 +37,6 @@ Back navigation and exit confirmation, explicit own-profile lookup, public-key-o
 3. Create a separate test Supabase project; run schema.sql and follow account mapping instructions above. Use only a publishable or anon key.
 4. Verify admin CRUD, assigned teacher attendance, routine, fees and homework; verify unrelated student/guardian and disabled accounts cannot read or write records. Test expired tokens and duplicate payments.
 5. Do not publish debug APK. Preserve a stable signing key before distributing updates.
+
+## v1.1.1 Build Fix
+Use the hosted runner SDK manager directly; install only required SDK packages. No schema changes. APK compilation not verified locally.

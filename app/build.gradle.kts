@@ -1,6 +1,6 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android { namespace = "com.mrvisiontech.innovaacademy"; compileSdk = 35
- defaultConfig { applicationId = "com.mrvisiontech.innovaacademy"; minSdk = 26; targetSdk = 35; versionCode = 11; versionName = "1.1.0" }
+ defaultConfig { applicationId = "com.mrvisiontech.innovaacademy"; minSdk = 26; targetSdk = 35; versionCode = 12; versionName = "1.1.1" }
  buildFeatures { compose = true }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
