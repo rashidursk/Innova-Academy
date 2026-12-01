@@ -43,3 +43,24 @@ Use the hosted runner SDK manager directly; install only required SDK packages. 
 
 ## v1.1.2
 UI refresh: green palette, separate module views, bottom navigation, illustrative demo statistics, profile settings, system bar contrast, vector launcher icon and data extraction exclusions. Account linking UI and animated splash deferred. No database migration. Build and runtime testing required.
+
+## v1.1.3
+Admin Accounts module uses existing authentication UUIDs and directory UUIDs. Run the appended v1.1.3 SQL migration in Supabase after backup. Authentication user creation remains in Supabase. Demo validates input without saving. Compact cards and login spacing. No persistent session, dropdown directory picker or full translation yet. APK and live SQL not tested.
+
+## v1.1.4
+Exam creation, assigned teacher marks entry, admin publication, linked student/guardian results. Apply the v1.1.4 SQL section after prior migrations. Grades are provisional (A+ >=90%, A >=80%, B >=60%, C otherwise passing, F failing). Published marks are locked; roster snapshots, merit list, analytics and corrections are future work. Demo displays a sample result only. Build and live SQL tests pending.
+
+## v1.1.5 MCQ
+Apply mcq_migration.sql in Supabase SQL Editor after v1.1.4. One mark per correct answer, no negative marks. Schedule uses ISO offset timestamps. Each answer is saved immediately; after server deadline saved answers count as final. Demo mode has no MCQ simulation. Test with separate role accounts before production. APK and live database not tested here.
+
+## v1.1.6
+Apply notice_migration.sql after v1.1.5 (backup first). In-app notice board, batch or academy-wide publishing, urgent flag, per-account read status, archive. Teachers restricted to assigned batches; admin can publish globally. History limited to visible archived notices; latest 200 records. Firebase push and class-wide targeting not implemented. APK and live SQL tests pending.
+
+## v1.1.7
+Apply materials_migration.sql once after notice migration. Separate Document library preserves text notes. Private bucket, batch and subject upload permissions, PDF/JPEG/PNG up to 10 MB, search, preview and save. Failed uploads may leave invisible metadata; cleanup and deletion are deferred. Build and live storage policy tests pending.
+
+## v1.1.8
+Admin ID card preview for active students and teachers, local optional photo, QR containing registration code (not live verification), PNG and card-size PDF export. No database migration. Batch search only; bulk export, academy logo and direct printing pending. Build and device tests pending.
+
+## v1.2.0 cumulative (includes v1.1.9)
+Existing fee payment rows can export individual PDF receipts via Android document picker. Current outstanding is explicitly not a historical balance. Admin Reports supports month selection, active directory totals, attendance counts, fee charge/discount/payment/due totals by charge month (not cash received during month), and exam publication counts. Demo figures are illustrative. Existing deployments apply reports_migration.sql after prior migrations; fresh deployments use schema.sql. No destructive changes. APK compilation and live Supabase tests not performed here. PDF sharing/direct printing and historical balance snapshots are not implemented.
