@@ -1,0 +1,1 @@
+Full-resolution camera via restricted FileProvider and TakePicture. Photos above 10 MB rejected. Progress counts completed files, not bytes. Existing attachment migration still required. Edit/delete and orphan cleanup deferred. Build not tested.

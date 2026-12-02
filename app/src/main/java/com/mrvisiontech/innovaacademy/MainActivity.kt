@@ -209,7 +209,15 @@ class MainActivity : ComponentActivity() {
      else if(selected in listOf("Exams","Marks Entry","Results")) ExamPanel(role,demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
      else if(role=="admin" && selected=="Reports") ReportsPanel(demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
      else if(selected=="Fees") FeesPanel(role=="admin",demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
-     else if(selected in listOf("Homework","Study Materials")) key(selected) { ClassroomPanel(selected,role,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
+     else if(selected in listOf("Homework","Study Materials")) key(selected) { if(selected=="Study Materials") {
+       var materialTab by remember { mutableStateOf(0) }
+       Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+         FilterChip(selected=materialTab==0,onClick={materialTab=0},label={Text("Notes")})
+         FilterChip(selected=materialTab==1,onClick={materialTab=1},label={Text("Documents / Upload")})
+       }
+       if(materialTab==0) ClassroomPanel(selected,role,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
+       else MaterialsPanel(role,demo,endpoint,key,accessToken) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
+     } else ClassroomPanel(selected,role,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
      else if(selected.isNotEmpty()) AlertDialog(onDismissRequest={selected=""},title={Text(selected)},text={Text(tr("এই মডিউল পরবর্তী সংস্করণে যুক্ত হবে।","This module is planned for a later release."))},confirmButton={TextButton(onClick={selected=""}){Text("OK")}})
      if(selected.isEmpty() && tab=="Notices") NoticePanel(role,demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
      if(selected.isEmpty() && tab=="Profile") DashboardPreferencesPanel(bn,paletteName,{paletteName=it},dashboardLayout,{dashboardLayout=it},theme,{theme=it},showActivity,{showActivity=it},showWelcome,{showWelcome=it},quickOptions,quick,{quick=it},{label(it)},{paletteName="Emerald";dashboardLayout="Compact";showActivity=true;showWelcome=true;quick=defaultQuick})

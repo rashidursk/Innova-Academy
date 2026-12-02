@@ -1,0 +1,1 @@
+Run study_publish_migration.sql after the three earlier study migrations. Documents tab offers new note with attachments. Note is published first; remaining files can be retried while screen stays open. Not atomic; leaving screen or ambiguous network failure can require manual recovery. No APK or live SQL test performed.

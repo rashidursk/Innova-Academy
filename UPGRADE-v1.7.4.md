@@ -1,0 +1,1 @@
+Run study_attachments_migration.sql first if not already applied, then study_note_management_migration.sql. Admin or authorized original teacher can edit/delete study notes. Linked documents block deletion through existing foreign key. Document deletion and cleanup are not implemented. Build and live SQL tests pending.

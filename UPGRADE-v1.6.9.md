@@ -1,0 +1,1 @@
+Study Materials now has Notes and Documents / Upload tabs, reusing the existing private Document Library. Documents remain independent batch/subject resources, not attachments linked to individual notes. Existing storage permissions and 10 MiB limit apply. No migration. Build and device tests pending.

@@ -1,0 +1,1 @@
+Multi-document selection (up to 10), remove before upload, sequential upload and file-count progress. Successful files removed from queue; remaining files can be retried. Existing independent document records and RLS retained. No SQL migration. Note linking, camera, edit/delete and byte progress deferred. Failed storage upload may leave metadata; build not tested.

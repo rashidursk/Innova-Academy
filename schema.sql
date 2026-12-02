@@ -388,3 +388,16 @@ commit;
 -- Policy helper permissions: required for authenticated RLS evaluation.
 revoke execute on function public.attendance_role(), public.classroom_read(uuid), public.exam_staff(uuid,uuid) from public, anon;
 grant execute on function public.attendance_role(), public.classroom_read(uuid), public.exam_staff(uuid,uuid) to authenticated;
+
+begin;
+alter table public.study_files add column if not exists post_id uuid references public.classroom_posts(id) on delete restrict;
+create index if not exists study_files_post_idx on public.study_files(post_id);
+create or replace function public.study_link_allowed(p_post uuid,p_batch uuid,p_subject uuid) returns boolean language sql stable security definer set search_path='' as $$ select p_post is null or exists(select 1 from public.classroom_posts p where p.id=p_post and p.kind='Study materials' and p.batch_id=p_batch and p.subject_id=p_subject and public.classroom_read(p.batch_id) and coalesce(public.exam_staff(p.batch_id,p.subject_id),false)) $$;
+revoke all on function public.study_link_allowed(uuid,uuid,uuid) from public,anon;
+grant execute on function public.study_link_allowed(uuid,uuid,uuid) to authenticated;
+drop policy if exists study_insert on public.study_files;
+create policy study_insert on public.study_files for insert to authenticated with check (author=auth.uid() and coalesce(public.exam_staff(batch_id,subject_id),false) and public.classroom_read(batch_id) and public.study_link_allowed(post_id,batch_id,subject_id));
+create or replace function public.study_linked_list() returns table(id uuid,title text,mime text,batch text,subject text,post_id uuid,post_title text) language sql stable security definer set search_path='' as $$ select f.id,f.title,f.mime,b.name,s.name,f.post_id,p.title from public.study_files f join public.academic_batches b on b.id=f.batch_id join public.academic_subjects s on s.id=f.subject_id left join public.classroom_posts p on p.id=f.post_id where public.classroom_read(f.batch_id) and exists(select 1 from storage.objects o where o.bucket_id='study-materials' and o.name=f.id::text) order by f.created_at desc limit 200 $$;
+revoke all on function public.study_linked_list() from public,anon;
+grant execute on function public.study_linked_list() to authenticated;
+commit;

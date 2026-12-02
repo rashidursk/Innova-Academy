@@ -1,0 +1,1 @@
+Camera thumbnail capture added to document queue. Existing study_attachments_migration.sql still required if not applied. Camera uses TakePicturePreview, not full resolution. Edit/delete, byte progress and orphan cleanup deferred. APK build not tested.

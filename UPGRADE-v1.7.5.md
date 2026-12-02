@@ -1,0 +1,1 @@
+Run study_attachments_migration.sql, study_note_management_migration.sql, then study_document_management_migration.sql if not already applied. Test rename/delete as admin, owner teacher, other teacher and student. Storage deletion precedes metadata cleanup; interrupted cleanup can leave metadata. Upload cleanup is best effort. APK build not tested.
