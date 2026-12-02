@@ -30,7 +30,7 @@ fun AcademicPanel(kind:String,demo:Boolean,close:()->Unit,api:(String,String?)->
  if(discard) AlertDialog(onDismissRequest={discard=false},title={Text("Discard Changes?")},text={Text("Unsaved changes will be lost.")},confirmButton={TextButton(onClick={discard=false;form=false}){Text("Discard")}},dismissButton={TextButton(onClick={discard=false}){Text("Keep Editing")}})
  suspend fun fetch(t:String)=withContext(Dispatchers.IO){val a=JSONArray(api("/rest/v1/$t?select=*&order=name.asc",null));(0 until a.length()).map{a.getJSONObject(it)}}
  suspend fun reload(){if(!demo){val loaded=fetch(table);val linked=if(kind=="Batches")fetch("academic_classes") else emptyList();rows=loaded;classes=linked}}
- fun task(action:suspend ()->Unit){busy=true;status="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){status="Operation failed. Check database migration and refresh."}finally{busy=false}}}
+ fun task(action:suspend ()->Unit){if(busy)return;busy=true;status="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){status="Operation failed. Check database migration and refresh."}finally{busy=false}}}
  LaunchedEffect(Unit){task{reload()}}
  HorizontalDivider();Text(kind,style=MaterialTheme.typography.headlineSmall)
  if(demo) Text("Demo only • temporary records; class linking requires cloud")

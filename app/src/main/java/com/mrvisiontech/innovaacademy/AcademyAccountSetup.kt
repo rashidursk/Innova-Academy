@@ -27,13 +27,15 @@ internal fun AcademySettingsPanel(demo:Boolean,api:(String,String?)->String) {
   name=row.getString("name"); address=row.getString("address"); phone=row.getString("phone"); email=row.getString("email"); loaded=true
  } catch(e:CancellationException){throw e} catch(e:Exception){status="Could Not Load Academy Settings. Check Migration and Session."} finally {busy=false} } }
  LaunchedEffect(Unit){if(!demo) load()}
- Text("Academy Settings",style=MaterialTheme.typography.headlineSmall)
+ ModuleBanner("Academy Settings","Manage academy identity and contact details",SettingsAccent)
+ ModuleSection("Academy Identity")
  if(demo) Text("Demo Mode — changes will not be saved to the server.")
  if(!loaded) OutlinedButton(enabled=!busy,onClick={load()}){Text("Retry")}
  OutlinedTextField(name,{name=it},label={Text("Academy Name")},singleLine=true,enabled=loaded&&!busy,modifier=Modifier.fillMaxWidth())
  OutlinedTextField(address,{address=it},label={Text("Address")},enabled=loaded&&!busy,modifier=Modifier.fillMaxWidth())
- OutlinedTextField(phone,{phone=it},label={Text("Phone Number")},singleLine=true,enabled=loaded&&!busy,modifier=Modifier.fillMaxWidth())
- OutlinedTextField(email,{email=it},label={Text("Contact Email")},singleLine=true,enabled=loaded&&!busy,modifier=Modifier.fillMaxWidth())
+ ModuleSection("Contact Information")
+ OutlinedTextField(phone,{phone=it},label={Text("Phone Number")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),singleLine=true,enabled=loaded&&!busy,modifier=Modifier.fillMaxWidth())
+ OutlinedTextField(email,{email=it},label={Text("Contact Email")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),singleLine=true,enabled=loaded&&!busy,modifier=Modifier.fillMaxWidth())
  Button(enabled=loaded&&!busy&&name.isNotBlank()&&name.length<=150&&address.length<=1000&&phone.length<=100&&email.length<=254&&(email.isBlank()||android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()),modifier=Modifier.fillMaxWidth(),onClick={
   if(demo){status="Demo Only — No Cloud Changes"}else{
    val payload=JSONObject().put("p_name",name.trim()).put("p_address",address.trim()).put("p_phone",phone.trim()).put("p_email",email.trim()).toString()
@@ -54,7 +56,7 @@ internal fun InviteAccountPanel(demo:Boolean,api:(String,String?)->String) {
   candidates=(0 until result.length()).map{result.getJSONObject(it).let{r->AccountCandidate(r.getString("id"),r.getString("name"),r.getString("code"))}}
  }catch(e:CancellationException){throw e}catch(e:Exception){status="Could Not Load Directory. Check Migration and Session."}finally{busy=false}} }
  LaunchedEffect(Unit){load()}
- Text("Create Login Account",style=MaterialTheme.typography.titleLarge)
+ ModuleBanner("Create Login Account","Invite students, teachers and guardians",TeacherAccent)
  Text("Select an existing directory record and invite its verified email address. The recipient sets their own password.")
  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("student","teacher","guardian").forEach{r->FilterChip(selected=role==r,onClick={role=r;load()},enabled=!busy,label={Text(r.replaceFirstChar{it.uppercase()})})}}
  Box(Modifier.fillMaxWidth()){

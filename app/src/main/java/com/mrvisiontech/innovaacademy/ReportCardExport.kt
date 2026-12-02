@@ -45,9 +45,7 @@ private fun drawReport(c:Canvas,r:ReportSnapshot,entries:List<ReportEntry>,page:
   p.color=color;p.typeface=if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT;p.textSize=size
   val clean=s.replace('\n',' ').replace('\r',' ');p.textSize=size*minOf(1f,width/p.measureText(clean).coerceAtLeast(1f));c.drawText(clean,x,y,p)
  }
- c.drawColor(Color.WHITE);rect(0f,0f,595f,104f,green)
- text("INNOVA ACADEMY",32f,42f,27f,color=Color.WHITE,bold=true)
- text(if(r.demo) "SAMPLE REPORT CARD - DEMO" else "ACADEMIC REPORT CARD",32f,76f,16f,color=Color.WHITE)
+ c.drawColor(Color.WHITE);DocumentStyle.header(c,if(r.demo) "SAMPLE REPORT CARD - DEMO" else "ACADEMIC REPORT CARD",104f,Color.rgb(81,69,181))
  text("Student: ${r.name}",32f,135f,16f,bold=true);text("Batch: ${r.batch}",32f,158f,13f);text("Generated: ${r.date} (IST)",32f,181f,11f,color=muted)
  text("Published results available in this session: ${r.entries.size}",32f,202f,11f,color=muted)
  rect(32f,216f,531f,30f,green)
@@ -59,7 +57,7 @@ private fun drawReport(c:Canvas,r:ReportSnapshot,entries:List<ReportEntry>,page:
  val passed=r.entries.count{it.result=="Pass"};rect(32f,702f,531f,37f,pale)
  text("Results: ${r.entries.size}  |  Passed: $passed  |  Failed: ${r.entries.size-passed}",42f,725f,13f,511f,green,true)
  text("Published, accessible marks only. Not a complete transcript or final grade.",32f,760f,10f,color=muted)
- text("Computer-generated report | MR VisionTech",32f,785f,11f,color=muted);text("$page / $total",510f,805f,10f,53f,muted)
+ DocumentStyle.footer(c,"$page / $total")
 }
 @Composable fun ReportCardExport(rows:List<JSONObject>,student:JSONObject,batch:String,demo:Boolean){
  val ctx=LocalContext.current;val scope=rememberCoroutineScope();val report=snapshot(rows,student,batch,demo)

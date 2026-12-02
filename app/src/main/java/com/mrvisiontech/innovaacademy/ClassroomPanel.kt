@@ -26,7 +26,7 @@ import java.time.LocalDate
  fun items(a:JSONArray?)=if(a==null) emptyList() else (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(name:String,data:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$name",data.toString())}
  suspend fun refresh(){rows=items(JSONArray(call("classroom_list",JSONObject().put("p_kind",dbKind))));if(staff)options=JSONObject(call("classroom_options"))}
- fun task(action:suspend ()->Unit){busy=true;msg="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:HttpFailure){msg=when(e.status){401->"Session expired. Sign in again.";403->"Access denied. Check your batch and subject permissions.";400->"Server rejected the request. Check the selected batch, subject and input.";else->"Server request failed (HTTP ${e.status}). Try again."}}catch(e:Exception){msg="Unable to complete request. Check connection and try again."}finally{busy=false}}}
+ fun task(action:suspend ()->Unit){if(busy)return;busy=true;msg="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:HttpFailure){msg=when(e.status){401->"Session expired. Sign in again.";403->"Access denied. Check your batch and subject permissions.";400->"Server rejected the request. Check the selected batch, subject and input.";else->"Server request failed (HTTP ${e.status}). Try again."}}catch(e:Exception){msg=safeRequestMessage(e,"Check connection and input.")}finally{busy=false}}}
  LaunchedEffect(Unit){if(!demo)task{refresh()}}
  Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(accent,Color(0xFF174D73))),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(kind,color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text(if(staff) "Create and manage learning content" else "Explore your classroom resources",color=Color.White);Text("${rows.size} Published",color=Color.White,style=MaterialTheme.typography.labelLarge)}
  if(demo)Text("Demo mode: cloud classroom disabled")
@@ -47,17 +47,17 @@ import java.time.LocalDate
  if(!demo){
  if(kind=="Homework"){
  val overdue=rows.count{due(it)?.isBefore(today)==true}
- Text("Assignments: ${rows.size}  •  Past Deadline: $overdue",style=MaterialTheme.typography.titleMedium)
+ ModuleMetrics(listOf(Triple("Assignments",rows.size.toString(),McqAccent),Triple("Past Deadline",overdue.toString(),GuardianAccent)))
  }
  OutlinedTextField(search,{search=it},label={Text("Search Title, Batch or Subject")},singleLine=true,modifier=Modifier.fillMaxWidth())
  if(kind=="Homework")Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("All","Upcoming","Past Due").forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}
  }
  val visible=rows.filter{r->listOf("title","batch","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)} && (kind!="Homework" || when(filter){"Upcoming"->due(r)?.let{!it.isBefore(today)}==true;"Past Due"->due(r)?.isBefore(today)==true;else->true})}.let{list->if(kind=="Homework")list.sortedBy{due(it)?:LocalDate.MAX}else list}
  if(!busy&&!demo&&visible.isEmpty())Card(Modifier.fillMaxWidth()){Column(Modifier.padding(20.dp)){Text("No Matching Records",style=MaterialTheme.typography.titleMedium);Text("Published content will appear here.")}}
- visible.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(r.optString("title"),style=MaterialTheme.typography.titleMedium);Text("${r.optString("batch")} • ${r.optString("subject")}");Text(r.optString("body"));if(kind=="Homework"){
+ visible.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){ModuleRecord(r.optString("title"),"${r.optString("batch")} • ${r.optString("subject")}",accent);Text(r.optString("body"));if(kind=="Homework"){
  Text("Due: ${r.optString("deadline")}",color=if(due(r)?.isBefore(today)==true)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
  val submissions=items(r.optJSONArray("submissions")); val completed=submissions.count{!it.isNull("answer")}
- if(submissions.isNotEmpty())Text("Submitted: $completed / ${submissions.size}")
+ if(submissions.isNotEmpty()){Text("Submitted: $completed / ${submissions.size}");LinearProgressIndicator(progress={completed.toFloat()/submissions.size},modifier=Modifier.fillMaxWidth(),color=accent)}
  items(r.optJSONArray("submissions")).forEach{s->key(s.getString("student_id")){
  val submitted=!s.isNull("answer");Text("${s.optString("name")}: ${if(submitted) "Submitted" else "Pending"}");if(submitted)Text(s.optString("answer"));if(!s.isNull("feedback"))Text("Feedback: ${s.optString("feedback")}")
  if(role=="student"){var answer by remember{mutableStateOf(if(submitted)s.optString("answer") else "")};OutlinedTextField(answer,{answer=it},label={Text("Your answer")});Button(enabled=!busy&&answer.isNotBlank(),onClick={task{call("classroom_submit",JSONObject().put("p_post",r.getString("id")).put("p_answer",answer.trim()));refresh();msg="Submitted"}}){Text("Submit answer")}}

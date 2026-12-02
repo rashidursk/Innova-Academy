@@ -22,8 +22,7 @@ fun StudentProfileCard(student:JSONObject,demo:Boolean,busy:Boolean,api:(String,
  }
  fun value(k:String)=student.optString(k).ifBlank{"Not Set"}
  ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-  Text(value("name"),style=MaterialTheme.typography.headlineSmall)
-  Text(value("student_code"));Text(if(student.optBoolean("active")) "Active Student" else "Inactive Student")
+  ModuleIdentity(value("name"),value("student_code"),StudentAccent,student.optBoolean("active"))
   HorizontalDivider();Text("Academic Details",style=MaterialTheme.typography.titleMedium)
   Text("Class: ${value("class_name")}");Text("Batch: ${value("batch")}");Text("Admission Date: ${value("admission_date")}")
   HorizontalDivider();Text("Guardian & Contact",style=MaterialTheme.typography.titleMedium)
@@ -37,8 +36,7 @@ fun StudentProfileCard(student:JSONObject,demo:Boolean,busy:Boolean,api:(String,
   else summary?.let{r->
    val total=listOf("present","absent","late","leave").sumOf{r.optInt(it)}
    Text("Recorded Sessions: $total")
-   Text("Present: ${r.optInt("present")} • Absent: ${r.optInt("absent")}")
-   Text("Late: ${r.optInt("late")} • Leave: ${r.optInt("leave")}")
+   ModuleMetrics(listOf(Triple("Present",r.optInt("present").toString(),AttendanceAccent),Triple("Absent",r.optInt("absent").toString(),GuardianAccent),Triple("Late",r.optInt("late").toString(),FeeAccent),Triple("Leave",r.optInt("leave").toString(),StudentAccent)))
    Text("Login Account: ${r.optString("account_status","Unknown")}")
   }
   TextButton(enabled=!loading,onClick={refresh++}){Text("Refresh Summary")}

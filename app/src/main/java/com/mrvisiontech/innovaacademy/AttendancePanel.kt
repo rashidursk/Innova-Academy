@@ -17,6 +17,7 @@ import java.time.LocalDate
  val marks=remember{mutableStateMapOf<String,String>()}; val original=remember{mutableStateMapOf<String,String>()}
  val statuses=listOf("Present","Absent","Late","Leave")
  var search by remember{mutableStateOf("")}; var filter by remember{mutableStateOf("All")}; var historyBatch by remember{mutableStateOf("All")}; var historyDay by remember{mutableStateOf("")}
+ var historySort by remember{mutableStateOf("Newest First")}
  var confirm by remember{mutableStateOf<(() -> Unit)?>(null)}
  val dirty=entry && marks.toMap()!=original.toMap()
  fun change(action:()->Unit){if(dirty)confirm=action else action()}
@@ -25,12 +26,13 @@ import java.time.LocalDate
  fun task(action:suspend ()->Unit){if(busy)return;busy=true;message="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){message="Operation failed. Check connection, account links, permissions and schema."}finally{busy=false}}}
  fun refresh(){task{if(entry)batches=rpc("attendance_batches") else rows=rpc("attendance_history")}}
  LaunchedEffect(Unit){if(!demo)refresh()}
- HorizontalDivider();Text(if(entry)"Attendance Entry" else "Attendance History",style=MaterialTheme.typography.headlineSmall)
+ ModuleBanner(if(entry)"Attendance Entry" else "Attendance History","Daily Records • Student Attendance",AttendanceAccent)
  if(demo)Text("Demo mode: cloud attendance disabled")
  TextButton(enabled=!busy&&!demo,onClick={refresh()}){Text("Refresh ${if(entry) "Batches" else "History"}")}
  if(entry){
  if(batches.isEmpty()&&!busy)Text("No allocated batches")
- batches.forEach{b->Row{RadioButton(batch==b.optString("id"),{if(batch!=b.optString("id"))change{batch=b.optString("id");clearRoster()}},enabled=!busy);Text(b.optString("name"))}}
+ ModuleSection("Select Batch & Date")
+ ModulePicker("Batch",batches.map{it.optString("id") to it.optString("name")},batch,!busy){id->if(batch!=id)change{batch=id;clearRoster()}}
  OutlinedTextField(day,{value->if(value!=day)change{day=value;clearRoster()}},label={Text("Date (YYYY-MM-DD)")},enabled=!busy,singleLine=true)
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){TextButton(enabled=!busy,onClick={change{day=LocalDate.now().toString();clearRoster()}}){Text("Today")};TextButton(enabled=!busy,onClick={change{day=LocalDate.now().minusDays(1).toString();clearRoster()}}){Text("Yesterday")}}
  val validDay=runCatching{LocalDate.parse(day)<=LocalDate.now()}.getOrDefault(false)
@@ -38,23 +40,25 @@ import java.time.LocalDate
  Button(enabled=!busy&&!demo&&batch.isNotBlank()&&validDay,onClick={change{task{val fetched=rpc("attendance_roster",JSONObject().put("p_batch",batch).put("p_day",day));clearRoster();rows=fetched;loadedDay=day;loadedBatch=batch;rows.forEach{val id=it.getString("id");val status=it.optString("status");marks[id]=status;original[id]=status};if(rows.isEmpty())message="No allocated students"}}}){Text("Load Roster")}
  }
  if(rows.isNotEmpty()){
- val visible=rows.filter{r->val status=if(entry)marks[r.getString("id")].orEmpty() else r.optString("status");(filter=="All"||filter==status||(filter=="Unmarked"&&status !in statuses))&&(r.optString("name").contains(search.trim(),true)||(!entry&&r.optString("batch").contains(search.trim(),true)))&&(entry||((historyBatch=="All"||r.optString("batch")==historyBatch)&&(historyDay.isBlank()||r.optString("day").startsWith(historyDay.trim()))))}
+ val matched=rows.filter{r->val status=if(entry)marks[r.getString("id")].orEmpty() else r.optString("status");(filter=="All"||filter==status||(filter=="Unmarked"&&status !in statuses))&&(r.optString("name").contains(search.trim(),true)||(!entry&&r.optString("batch").contains(search.trim(),true)))&&(entry||((historyBatch=="All"||r.optString("batch")==historyBatch)&&(historyDay.isBlank()||r.optString("day").startsWith(historyDay.trim()))))}
+ val visible=if(entry)matched else when(historySort){"Oldest First"->matched.sortedBy{it.optString("day")};"Student Name"->matched.sortedBy{it.optString("name").lowercase()};else->matched.sortedByDescending{it.optString("day")}}
  val summary=if(entry)rows.map{marks[it.getString("id")].orEmpty()} else visible.map{it.optString("status")}
  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
  Text(if(entry)"Roster Summary" else "Filtered History Summary",style=MaterialTheme.typography.titleMedium)
- Text("Total: ${summary.size}  •  Present: ${summary.count{it=="Present"}}  •  Absent: ${summary.count{it=="Absent"}}")
- Text("Late: ${summary.count{it=="Late"}}  •  Leave: ${summary.count{it=="Leave"}}")
+ Text("Total: ${summary.size}")
+ ModuleMetrics(listOf(Triple("Present",summary.count{it=="Present"}.toString(),AttendanceAccent),Triple("Absent",summary.count{it=="Absent"}.toString(),GuardianAccent),Triple("Late",summary.count{it=="Late"}.toString(),FeeAccent),Triple("Leave",summary.count{it=="Leave"}.toString(),StudentAccent)))
  if(entry){Text("Unmarked: ${summary.count{it !in statuses}}");LinearProgressIndicator(progress={summary.count{it in statuses}.toFloat()/summary.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())}
  }}
  OutlinedTextField(search,{search=it},label={Text("Search Student")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
  (listOf("All")+statuses+if(entry)listOf("Unmarked") else emptyList()).chunked(3).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){pair.forEach{s->FilterChip(selected=filter==s,onClick={filter=s},enabled=!busy,label={Text(s)})}}}
  if(!entry){
  OutlinedTextField(historyDay,{historyDay=it},label={Text("Date / Month (YYYY-MM-DD / YYYY-MM)")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
- Text("Batch Filter: $historyBatch")
- (listOf("All")+rows.map{it.optString("batch")}.distinct().sorted()).forEach{b->Row{RadioButton(historyBatch==b,{historyBatch=b},enabled=!busy);Text(b)}}
+ Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={historyDay=LocalDate.now().toString()}){Text("Today")};TextButton(onClick={historyDay=LocalDate.now().minusDays(1).toString()}){Text("Yesterday")};TextButton(onClick={historyDay=LocalDate.now().toString().take(7)}){Text("This Month")}}
+ ModulePicker("Batch",(listOf("All")+rows.map{it.optString("batch")}.distinct().sorted()).map{it to it},historyBatch,!busy){historyBatch=it}
+ ModulePicker("Sort By",listOf("Newest First","Oldest First","Student Name").map{it to it},historySort,!busy){historySort=it}
  Text("Latest ${rows.size} available records (server limit: 1,000)")
  }
- TextButton(enabled=!busy,onClick={search="";filter="All";historyDay="";historyBatch="All"}){Text("Reset Filters")}
+ TextButton(enabled=!busy,onClick={search="";filter="All";historyDay="";historyBatch="All";historySort="Newest First"}){Text("Reset Filters")}
  if(entry){
  TextButton(enabled=!busy,onClick={rows.forEach{val id=it.getString("id");if(marks[id] !in statuses)marks[id]="Present"}}){Text("Mark Unmarked Present")}
  TextButton(enabled=!busy,onClick={confirm={rows.forEach{marks[it.getString("id")]="Present"}}}){Text("Mark All Present")}
@@ -64,7 +68,7 @@ import java.time.LocalDate
  if(visible.isEmpty())Text("No matching records")
  visible.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
  Text(r.optString("name"),style=MaterialTheme.typography.titleMedium)
- if(entry){val id=r.getString("id");statuses.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){pair.forEach{s->FilterChip(selected=marks[id]==s,onClick={marks[id]=s},enabled=!busy,label={Text(s)})}}}}else Text("${r.optString("day")} • ${r.optString("batch")} • ${r.optString("status")}")
+ if(entry){val id=r.getString("id");statuses.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){pair.forEach{s->FilterChip(selected=marks[id]==s,onClick={marks[id]=s},enabled=!busy,label={Text(s)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=when(s){"Present"->AttendanceAccent;"Absent"->GuardianAccent;"Late"->FeeAccent;else->StudentAccent},selectedLabelColor=androidx.compose.ui.graphics.Color.White))}}}}else {Text("${r.optString("day")} • ${r.optString("batch")}");val s=r.optString("status");ModuleTag(s,when(s){"Present"->AttendanceAccent;"Absent"->GuardianAccent;"Late"->FeeAccent;else->StudentAccent})}
  }}}
  if(entry)Button(enabled=!busy&&dirty&&loadedDay==day&&loadedBatch==batch&&rows.all{marks[it.getString("id")] in statuses},onClick={val data=JSONArray();rows.forEach{data.put(JSONObject().put("id",it.getString("id")).put("status",marks[it.getString("id")]))};task{withContext(Dispatchers.IO){api("/rest/v1/rpc/save_attendance",JSONObject().put("p_batch",batch).put("p_day",day).put("p_rows",data).toString())};original.clear();original.putAll(marks);message="Attendance saved"}}){Text("Save Attendance")}
  }else if(!entry&&!busy&&!demo)Text("No attendance records available")

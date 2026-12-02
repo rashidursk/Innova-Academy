@@ -36,7 +36,7 @@ internal class HttpFailure(val status:Int): java.io.IOException("HTTP $status")
 private class SessionRejected: Exception()
 
 class MainActivity : ComponentActivity() {
- override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { Academy() } }
+ override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); if(android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false); setContent { Academy() } }
  private val prefs by lazy { getSharedPreferences("academy_config", MODE_PRIVATE) }
  @Composable fun Academy() {
   var bn by rememberSaveable { mutableStateOf(prefs.getBoolean("bn",true)) }; var theme by rememberSaveable { mutableStateOf(prefs.getString("theme","System") ?: "System") }; var demoPicker by remember { mutableStateOf(false) }; var config by rememberSaveable { mutableStateOf(false) }; var showPassword by remember { mutableStateOf(false) }; var about by remember { mutableStateOf(false) }; var role by remember { mutableStateOf("") }; var demo by remember { mutableStateOf(false) }
@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     JSONObject(String(Base64.decode(current.split(".")[1], Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)).getLong("exp") * 1000L
    }.getOrDefault(System.currentTimeMillis() + 60000L)
    kotlinx.coroutines.delay((expiry - System.currentTimeMillis() - 120000L).coerceIn(1000L, 3600000L))
+   var retryDelay=30000L
    while(true) {
     try {
      val updated = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -78,7 +79,7 @@ class MainActivity : ComponentActivity() {
      break
     } catch(ex: kotlinx.coroutines.CancellationException) { throw ex }
       catch(ex: SessionRejected) { vault.clear(); dashboardCache.clear(); accessToken=""; role=""; selected=""; refreshWarning=""; error="Session ended. Please sign in again."; break }
-      catch(ex: Exception) { refreshWarning="Session refresh unavailable. Retrying…"; kotlinx.coroutines.delay(30000L) }
+      catch(ex: Exception) { refreshWarning="Session refresh unavailable. Retrying…"; kotlinx.coroutines.delay(retryDelay); retryDelay=(retryDelay*2).coerceAtMost(240000L) }
    }
   }
   LaunchedEffect(Unit) {
@@ -87,43 +88,57 @@ class MainActivity : ComponentActivity() {
     try {
      val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
       val host=endpoint.trim().trimEnd('/'); val api=key.trim()
-      require(saved.getString("host")==host)
+      if(saved.getString("host")!=host) throw SessionRejected()
       val auth=JSONObject(request("$host/auth/v1/token?grant_type=refresh_token",api,null,JSONObject().put("refresh_token",saved.getString("refresh_token")).toString()))
       val token=auth.getString("access_token")
-      vault.save(host,auth.getString("refresh_token"))
+      if(!vault.rotate(host,saved.getString("refresh_token"),auth.getString("refresh_token"))) throw SessionRejected()
       val uid=java.util.UUID.fromString(auth.getJSONObject("user").getString("id")).toString()
-      val profile=org.json.JSONArray(request("$host/rest/v1/profiles?select=role,active&active=eq.true&id=eq.$uid",api,token,null)).getJSONObject(0).getString("role")
-      require(profile in listOf("admin","teacher","student","guardian"))
+      val profiles=org.json.JSONArray(request("$host/rest/v1/profiles?select=role,active&active=eq.true&id=eq.$uid",api,token,null))
+      if(profiles.length()==0) throw SessionRejected()
+      val profile=profiles.getJSONObject(0).getString("role")
+      if(profile !in listOf("admin","teacher","student","guardian")) throw SessionRejected()
       Triple(token,profile,auth.getJSONObject("user").optString("email"))
      }
      accessToken=result.first; role=result.second; email=result.third
-    } catch(ex: kotlinx.coroutines.CancellationException) { throw ex } catch(ex: Exception) { if(ex is HttpFailure && ex.status in listOf(400,401,403)) vault.clear(); dashboardCache.clear(); error="Session unavailable. Please sign in again or reopen the app to retry." }
+    } catch(ex: kotlinx.coroutines.CancellationException) { throw ex } catch(ex: Exception) { if(ex is SessionRejected || (ex is HttpFailure && ex.status in listOf(400,401,403))) vault.clear(); dashboardCache.clear(); error="Session unavailable. Please sign in again or reopen the app to retry." }
    }
    restoring=false
   }
   var confirmExit by remember { mutableStateOf(false) }
   var tab by rememberSaveable { mutableStateOf("Home") }
-  BackHandler { when { about -> about=false; selected.isNotEmpty() -> selected=""; config -> config=false; tab!="Home" -> tab="Home"; else -> confirmExit=true } }
+  var moduleSearch by rememberSaveable(role) { mutableStateOf("") }
+  BackHandler { when { confirmExit -> confirmExit=false; about -> about=false; demoPicker -> demoPicker=false; recoveryMode.isNotEmpty() -> recoveryMode=""; selected.isNotEmpty() -> selected=""; config -> config=false; tab!="Home" -> tab="Home"; else -> confirmExit=true } }
   fun tr(a:String,b:String)=if(bn) a else b
   LaunchedEffect(bn,theme){prefs.edit().putBoolean("bn",bn).putString("theme",theme).apply()}
   fun label(m:String)=if(!bn)m else mapOf("Home" to "হোম","Modules" to "মডিউল","Notices" to "বিজ্ঞপ্তি","Profile" to "প্রোফাইল","Class Routine" to "ক্লাস রুটিন","Attendance" to "উপস্থিতি","Homework" to "বাড়ির কাজ","Study Materials" to "পাঠ্যসামগ্রী","Document Library" to "ডকুমেন্ট লাইব্রেরি","Results" to "ফলাফল","Online MCQ" to "অনলাইন পরীক্ষা","Fees" to "ফি","My Batches" to "আমার ব্যাচ","My Children" to "আমার সন্তান","Attendance Entry" to "উপস্থিতি নথিভুক্ত","Marks Entry" to "নম্বর এন্ট্রি","Teacher Feedback" to "শিক্ষকের মতামত","Admissions" to "ভর্তি","Students" to "ছাত্রছাত্রী","Teachers" to "শিক্ষক","Guardians" to "অভিভাবক","Classes" to "শ্রেণি","Subjects" to "বিষয়","Batches" to "ব্যাচ","Reports" to "রিপোর্ট","ID Cards" to "পরিচয়পত্র","Accounts" to "অ্যাকাউন্ট","Academy Settings" to "প্রতিষ্ঠানের সেটিংস","Exams" to "পরীক্ষা","admin" to "প্রশাসক","student" to "ছাত্র","teacher" to "শিক্ষক","guardian" to "অভিভাবক")[m] ?: m
   val menus = mapOf("student" to listOf("Class Routine","Attendance","Homework","Study Materials","Document Library","Results","Online MCQ","Fees"),"teacher" to listOf("Class Routine","My Batches","Attendance Entry","Homework","Marks Entry","Online MCQ","Study Materials","Document Library"),"guardian" to listOf("Class Routine","My Children","Attendance","Results","Online MCQ","Fees","Homework","Study Materials","Document Library","Teacher Feedback"),"admin" to listOf("Class Routine","Admissions","Students","Teachers","Guardians","Classes","Subjects","Batches","Attendance Entry","Attendance","Fees","Homework","Study Materials","Document Library","Reports","ID Cards","Notices","Accounts","Academy Settings","Exams","Online MCQ"))
+  val defaultQuick=when(role){"admin"->listOf("Admissions","Attendance Entry","Fees","Notices","Exams","Reports");"teacher"->listOf("Class Routine","Attendance Entry","Homework","Marks Entry");"guardian"->listOf("Attendance","Results","Fees","Homework");else->listOf("Class Routine","Homework","Results","Online MCQ")}
+  val quickOptions=(menus[role].orEmpty().filter{it!="Teacher Feedback"}+"Notices").distinct()
+  val prefScope="dashboard_${role}_${if(demo) "demo" else "live"}"
+  var paletteName by remember { mutableStateOf(prefs.getString("dashboard_palette","Emerald") ?: "Emerald") }
+  var dashboardLayout by remember(prefScope){mutableStateOf(prefs.getString("${prefScope}_layout","Compact") ?: "Compact")}
+  var showActivity by remember(prefScope){mutableStateOf(prefs.getBoolean("${prefScope}_activity",true))}
+  var showWelcome by remember(prefScope){mutableStateOf(prefs.getBoolean("${prefScope}_welcome",true))}
+  var quick by remember(prefScope){mutableStateOf(prefs.getString("${prefScope}_quick",null)?.split("|")?.filter{it in quickOptions}?.distinct()?.take(8) ?: defaultQuick)}
+  val palette=dashboardPalettes.firstOrNull{it.name==paletteName} ?: dashboardPalettes.first()
+  LaunchedEffect(paletteName){prefs.edit().putString("dashboard_palette",paletteName).apply()}
+  LaunchedEffect(prefScope,dashboardLayout,showActivity,showWelcome,quick){if(role.isNotEmpty())prefs.edit().putString("${prefScope}_layout",dashboardLayout).putBoolean("${prefScope}_activity",showActivity).putBoolean("${prefScope}_welcome",showWelcome).putString("${prefScope}_quick",quick.joinToString("|")).apply()}
   val dark = theme=="Dark" || (theme=="System" && isSystemInDarkTheme())
   val view=LocalView.current
   SideEffect { WindowCompat.getInsetsController(window,view).isAppearanceLightStatusBars=!dark; WindowCompat.getInsetsController(window,view).isAppearanceLightNavigationBars=!dark }
-  MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFF83D9BC),primaryContainer=Color(0xFF00513E),onPrimaryContainer=Color(0xFFB5F5DB),secondaryContainer=Color(0xFF234D40)) else lightColorScheme(primary=Color(0xFF006B54),primaryContainer=Color(0xFFD1F5E5),onPrimaryContainer=Color(0xFF00382B),secondaryContainer=Color(0xFFE0F2E9),background=Color(0xFFF7FAF8),surface=Color(0xFFF7FAF8))) {
+  MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=palette.dark,onPrimary=Color(0xFF102018),primaryContainer=palette.primary,onPrimaryContainer=Color.White,secondaryContainer=Color(0xFF303C38)) else lightColorScheme(primary=palette.primary,onPrimary=Color.White,primaryContainer=palette.light,onPrimaryContainer=Color(0xFF17231E),secondaryContainer=palette.light,background=Color(0xFFF7FAF8),surface=Color(0xFFF7FAF8))) {
    Surface(modifier=Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding()) {
     key(role,selected,tab) { Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=16.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ Text("INNOVA ACADEMY",style=MaterialTheme.typography.titleLarge); TextButton(onClick={bn=!bn}){Text(if(bn) "EN" else "বাংলা")} }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ Text("INNOVA ACADEMY",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.CenterVertically)); TextButton(onClick={bn=!bn}){Text(if(bn) "EN" else "বাংলা")} }
     if(role.isEmpty()) Text("Learn Today, Lead Tomorrow",style=MaterialTheme.typography.bodyMedium)
     if(role.isEmpty() && config || tab=="Profile") Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("System","Light","Dark").forEach { t -> FilterChip(selected=theme==t,onClick={theme=t},label={Text(t)}) } }
-    if(confirmExit) AlertDialog(onDismissRequest={confirmExit=false},title={Text(tr("অ্যাপ বন্ধ করবেন?","Exit App?"))},confirmButton={TextButton(onClick={finish()}){Text("OK")}},dismissButton={TextButton(onClick={confirmExit=false}){Text(tr("বাতিল","Cancel"))}})
-    if(about) AlertDialog(onDismissRequest={about=false},title={Text("INNOVA ACADEMY")},text={Text("Version ${BuildConfig.VERSION_NAME}\nDeveloped by MR VisionTech\nCoaching Management & Learning Platform")},confirmButton={TextButton(onClick={about=false}){Text("OK")}})
-    if(restoring) { CircularProgressIndicator(); Text("Restoring Session…") } else if(role.isEmpty()) {
-     Column(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    if(confirmExit) AlertDialog(onDismissRequest={confirmExit=false},title={Text(tr("অ্যাপ বন্ধ করবেন?","Exit App?"))},text={Text(tr("আপনি কি অ্যাপ থেকে বের হতে চান?","Do you want to close INNOVA ACADEMY?"))},confirmButton={TextButton(onClick={finish()}){Text(tr("বের হন","Exit"))}},dismissButton={TextButton(onClick={confirmExit=false}){Text(tr("বাতিল","Cancel"))}})
+    if(about) AlertDialog(onDismissRequest={about=false},title={Text("INNOVA ACADEMY")},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF075985),Color(0xFF006B54))),RoundedCornerShape(20.dp)).padding(20.dp)){Column{Icon(Icons.Filled.School,null,tint=Color.White,modifier=Modifier.size(40.dp));Text("INNOVA ACADEMY",color=Color.White,fontWeight=FontWeight.Bold);Text("Version ${BuildConfig.VERSION_NAME}",color=Color.White)}};Text("Coaching Management & Learning Platform");HorizontalDivider();Text("Developed by MR VisionTech",fontWeight=FontWeight.Bold);Text("Learn Today, Lead Tomorrow")}},confirmButton={TextButton(onClick={about=false}){Text("OK")}})
+    if(restoring) { AcademyLoading(tr("সেশন পুনরুদ্ধার হচ্ছে…","Restoring Session…")) } else if(role.isEmpty()) {
+     Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF075985),Color(0xFF006B54))),RoundedCornerShape(24.dp)).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
       Box(Modifier.size(72.dp).background(Brush.linearGradient(listOf(Color(0xFF006B54),Color(0xFF159D86))),RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){Icon(Icons.Filled.School,null,tint=Color.White,modifier=Modifier.size(40.dp))}
-      Text(tr("স্বাগতম","Welcome Back"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-      Text(tr("আপনার অ্যাকাউন্টে প্রবেশ করুন","Sign in to your academy account"),style=MaterialTheme.typography.bodyMedium)
+      Text(tr("স্বাগতম","Welcome Back"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=Color.White)
+      Text(tr("আপনার অ্যাকাউন্টে প্রবেশ করুন","Sign in to your academy account"),style=MaterialTheme.typography.bodyMedium,color=Color.White)
      }
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={config=!config}){Icon(Icons.Filled.Settings,null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(config) tr("সেটিংস বন্ধ করুন","Hide Setup") else tr("সার্ভার সেটআপ","Server Setup"))}}
      if(config) {
@@ -146,32 +161,36 @@ class MainActivity : ComponentActivity() {
       TextButton(enabled=!busy,onClick={recoveryMode="invite"}){Text(tr("অ্যাকাউন্ট চালু করুন","Activate Account"))}
      }
      if(recoveryMode.isNotEmpty()) RecoveryDialog(email,recoveryMode=="invite",{path,token,body,method -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){ request(endpoint.trim().trimEnd('/')+path,key.trim(),token,body,method) } },{recoveryMode=""})
-     if(error.isNotEmpty()) Text(error,color=MaterialTheme.colorScheme.error)
+     if(busy) AcademyLoading(tr("সংযোগ হচ্ছে…","Connecting…"))
+     if(error.isNotEmpty()) AcademyStatus(tr("লগইন ও সংযোগ","Sign In & Connection"),error,true)
      HorizontalDivider()
      OutlinedButton(enabled=!busy,onClick={demoPicker=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Filled.PlayArrow,null);Text(tr("নমুনা মোড","Explore Demo"))}
      if(demoPicker) AlertDialog(onDismissRequest={demoPicker=false},title={Text(tr("নমুনা অ্যাকাউন্ট","Demo Account"))},text={Column {Text(tr("বাস্তব তথ্য নয়","No Real Data"));menus.keys.forEach { r -> TextButton(onClick={demoPicker=false;role=r;demo=true;password=""},modifier=Modifier.fillMaxWidth()){Text(r.replaceFirstChar{it.uppercase()})} }}},confirmButton={TextButton(onClick={demoPicker=false}){Text(tr("বাতিল","Cancel"))}})
 
     } else {
-     if(!demo && refreshWarning.isNotEmpty()) Text(refreshWarning,color=MaterialTheme.colorScheme.error)
+     if(!demo && refreshWarning.isNotEmpty()) AcademyStatus("Session Sync",refreshWarning,true)
      if(selected.isEmpty() && tab!="Profile" && tab!="Notices") {
      Text(if(tab=="Home") label(role).replaceFirstChar{it.uppercase()}+tr(" ড্যাশবোর্ড"," Dashboard") else tr("সকল মডিউল","All Modules"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
      if(tab=="Home") {
-      Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF005B48),Color(0xFF128A75))),RoundedCornerShape(20.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+      if(showWelcome) Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(palette.primary,palette.end)),RoundedCornerShape(20.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
        Icon(moduleIcon(when(role){"admin"->"Accounts";"teacher"->"Teachers";"guardian"->"Guardians";else->"Students"}),null,tint=Color.White,modifier=Modifier.size(32.dp))
        Text(tr("স্বাগতম","Welcome Back"),color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
        Text(if(demo) tr("নমুনা মোড • বাস্তব তথ্য নয়","Demo Mode • No Real Data") else email,color=Color.White)
       }
       if(demo) { val stats=when(role){"admin"->listOf("Students" to "248","Teachers" to "12","Attendance" to "94%","Collection" to "₹1,24,000");"teacher"->listOf("Batches" to "3","Classes Today" to "2");"guardian"->listOf("Children" to "1","Attendance" to "94%");else->listOf("Attendance" to "94%","Homework Due" to "2")}; stats.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEach { (label,value) -> OutlinedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Icon(moduleIcon(label),null,tint=MaterialTheme.colorScheme.primary);Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(label,style=MaterialTheme.typography.labelMedium)}}} } }; Text("Illustrative Sample Figures",style=MaterialTheme.typography.labelSmall) }
       if(!demo) LiveDashboard(role,bn,accessToken,endpoint.trim().trimEnd('/'),dashboardCache) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
+      if(showActivity) ActivityCenter(role,bn,demo,{selected=it}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
       Text(tr("দ্রুত কাজ","Quick Actions"),style=MaterialTheme.typography.titleMedium)
      }
-     val quick=when(role){"admin"->listOf("Admissions","Attendance Entry","Fees","Notices","Exams","Reports");"teacher"->listOf("Class Routine","Attendance Entry","Homework","Marks Entry");"guardian"->listOf("Attendance","Results","Fees","Homework");else->listOf("Class Routine","Homework","Results","Online MCQ")}
-     val visible=if(tab=="Home") quick else menus[role].orEmpty()
-     visible.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) { pair.forEach { m -> Card(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=84.dp),colors=CardDefaults.cardColors(containerColor=moduleAccent(m).copy(alpha=if(dark) 0.23f else 0.10f),contentColor=MaterialTheme.colorScheme.onSurface)){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.size(40.dp).background(moduleAccent(m),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(moduleIcon(m),null,tint=Color.White,modifier=Modifier.size(24.dp))};Text(label(m),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))}} }; if(pair.size==1) Spacer(Modifier.weight(1f)) } }
+
+     if(tab=="Modules") OutlinedTextField(moduleSearch,{moduleSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text(tr("মডিউল খুঁজুন","Search Modules"))},leadingIcon={Icon(Icons.Filled.Search,null)},trailingIcon={if(moduleSearch.isNotEmpty()) IconButton(onClick={moduleSearch=""}){Icon(Icons.Filled.Close,"Clear Search")}})
+     val visible=if(tab=="Home") quick else menus[role].orEmpty().filter{it.contains(moduleSearch.trim(),true)||label(it).contains(moduleSearch.trim(),true)}
+     if(visible.isEmpty()) Text(if(tab=="Home") tr("প্রোফাইল থেকে দ্রুত কাজ নির্বাচন করুন","Choose Quick Actions in Profile") else tr("কোনো মডিউল পাওয়া যায়নি","No Matching Modules"))
+     visible.chunked(if(tab=="Home" && dashboardLayout=="Comfortable") 1 else 2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) { pair.forEach { m -> Card(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=if(tab=="Home" && dashboardLayout=="Comfortable") 88.dp else 72.dp),colors=CardDefaults.cardColors(containerColor=moduleAccent(m).copy(alpha=if(dark) 0.23f else 0.10f),contentColor=MaterialTheme.colorScheme.onSurface)){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.size(36.dp).background(moduleAccent(m),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(moduleIcon(m),null,tint=Color.White,modifier=Modifier.size(24.dp))};Text(label(m),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))}} }; if(pair.size==1 && !(tab=="Home" && dashboardLayout=="Comfortable")) Spacer(Modifier.weight(1f)) } }
      if(tab=="Home") OutlinedButton(onClick={tab="Modules"},modifier=Modifier.fillMaxWidth()){Text(tr("সকল মডিউল দেখুন","View All Modules"))}
 
      }
-     if(selected.isNotEmpty()) TextButton(onClick={selected=""}){Text(tr("‹ ড্যাশবোর্ডে ফিরুন","‹ Back to Dashboard"))}
+     if(selected.isNotEmpty()) TextButton(onClick={selected=""}){Text(if(tab=="Modules") tr("‹ মডিউলে ফিরুন","‹ Back to Modules") else tr("‹ ড্যাশবোর্ডে ফিরুন","‹ Back to Dashboard"))}
      if(role=="admin" && selected=="Accounts") {
       InviteAccountPanel(demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
       AccountPanel(demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
@@ -193,11 +212,12 @@ class MainActivity : ComponentActivity() {
      else if(selected in listOf("Homework","Study Materials")) key(selected) { ClassroomPanel(selected,role,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
      else if(selected.isNotEmpty()) AlertDialog(onDismissRequest={selected=""},title={Text(selected)},text={Text(tr("এই মডিউল পরবর্তী সংস্করণে যুক্ত হবে।","This module is planned for a later release."))},confirmButton={TextButton(onClick={selected=""}){Text("OK")}})
      if(selected.isEmpty() && tab=="Notices") NoticePanel(role,demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
+     if(selected.isEmpty() && tab=="Profile") DashboardPreferencesPanel(bn,paletteName,{paletteName=it},dashboardLayout,{dashboardLayout=it},theme,{theme=it},showActivity,{showActivity=it},showWelcome,{showWelcome=it},quickOptions,quick,{quick=it},{label(it)},{paletteName="Emerald";dashboardLayout="Compact";showActivity=true;showWelcome=true;quick=defaultQuick})
      if(selected.isEmpty() && tab=="Profile") { Text(tr("প্রোফাইল ও সেটিংস","Profile & Settings"),style=MaterialTheme.typography.headlineSmall); OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Icon(Icons.Filled.AccountCircle,null,modifier=Modifier.size(48.dp));Text(if(demo) tr("নমুনা অ্যাকাউন্ট","Demo Account") else email);Text(label(role))}}; Text(tr("ভাষা","Language")); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(bn,{bn=true},{Text("বাংলা")});FilterChip(!bn,{bn=false},{Text("English")})}; Text(tr("নিরাপত্তা","Security")); Text(tr("পাসওয়ার্ড রিসেট করতে লগ আউট করে Forgot password ব্যবহার করুন।","To reset your password, sign out and use Forgot password.")); OutlinedButton(onClick={if(!demo){val host=endpoint.trim().trimEnd('/');val api=key.trim();val token=accessToken;vault.clear(); dashboardCache.clear();thread { runCatching { request("$host/auth/v1/logout?scope=local",api,token,"{}") } }};role="";selected="";demo=false;password="";accessToken="";tab="Home"}){Text(tr("লগ আউট","Sign Out"))}
      }
-    }; if(role.isEmpty() || tab=="Profile") { HorizontalDivider();TextButton(onClick={about=true}){Text("About • MR VisionTech • v1.3.8")} }
+    }; if(role.isEmpty() || tab=="Profile") { HorizontalDivider();TextButton(onClick={about=true}){Text("About • MR VisionTech • v${BuildConfig.VERSION_NAME}")} }
    } }
-   if(role.isNotEmpty() && selected.isEmpty()) NavigationBar { listOf("Home","Modules","Notices","Profile").forEach { item -> NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Icon(moduleIcon(item),null)},label={Text(label(item))}) } }
+   if(role.isNotEmpty() && selected.isEmpty()) NavigationBar(tonalElevation=3.dp) { listOf("Home","Modules","Notices","Profile").forEach { item -> NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Icon(moduleIcon(item),null)},label={Text(label(item),style=MaterialTheme.typography.labelSmall)},alwaysShowLabel=false) } }
    } }
   }
  }
@@ -218,7 +238,7 @@ class MainActivity : ComponentActivity() {
   val target=URL(url)
   require(target.protocol=="https" && target.host.matches(Regex("[a-zA-Z0-9-]+\\.supabase\\.co")) && target.userInfo==null && target.port==-1)
   val c=target.openConnection() as HttpsURLConnection
-  try { c.instanceFollowRedirects=false;c.connectTimeout=15000;c.readTimeout=15000;c.setRequestProperty("apikey",key);if(token!=null)c.setRequestProperty("Authorization","Bearer $token");if(body!=null){c.requestMethod=method;c.doOutput=true;c.setRequestProperty("Content-Type","application/json");c.outputStream.use{it.write(body.toByteArray())}};val status=c.responseCode;if(status !in 200..299) throw HttpFailure(status);return c.inputStream.bufferedReader().use{it.readText()} } finally {c.disconnect()}
+  try { c.instanceFollowRedirects=false;c.useCaches=false;c.connectTimeout=15000;c.readTimeout=20000;c.setRequestProperty("Cache-Control","no-store");c.setRequestProperty("apikey",key);if(token!=null)c.setRequestProperty("Authorization","Bearer $token");if(body!=null){c.requestMethod=method;c.doOutput=true;c.setRequestProperty("Content-Type","application/json");c.outputStream.use{it.write(body.toByteArray())}};val status=c.responseCode;if(status !in 200..299) throw HttpFailure(status);return c.inputStream.bufferedReader().use{it.readText()} } finally {c.disconnect()}
  }
 }
 

@@ -18,11 +18,12 @@ import java.time.ZoneId
  fun items(a:JSONArray?)=if(a==null) emptyList() else (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(n:String,d:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$n",d.toString())}
  suspend fun refresh(){rows=items(JSONArray(call("exam_list")));if(role=="admin")opts=JSONObject(call("classroom_options"))}
- fun task(f:suspend ()->Unit){busy=true;msg="";scope.launch{try{f()}catch(e:Exception){msg="Operation failed. Check permissions, connection and roster."}finally{busy=false}}}
+ fun task(f:suspend ()->Unit){if(busy)return;busy=true;msg="";scope.launch{try{f()}catch(e:CancellationException){throw e}catch(e:Exception){msg="Operation failed. Check permissions, connection and roster."}finally{busy=false}}}
  LaunchedEffect(Unit){if(!demo)task{refresh()}else rows=listOf(JSONObject("""{"id":"demo","title":"Monthly Test","batch":"Class VIII","subject":"Mathematics","exam_day":"2026-12-01","full_marks":100,"pass_marks":40,"published":true,"roster":[{"id":"sample","name":"Sample Student","marks":84}]}"""))}
- Text(if(staff) "Exams & Marks" else "Results",style=MaterialTheme.typography.headlineSmall)
+ ModuleBanner(if(staff) "Exams & Marks" else "Results","Assessment • Marks • Report Cards",ExamAccent)
  if(demo)Text("Sample result only • no cloud writes")
  if(role=="admin"&&!demo){
+ ModuleSection("Create Examination","Select the class and assessment details")
  ExamChoice("Batch",items(opts.optJSONArray("batches")),batch){batch=it};ExamChoice("Subject",items(opts.optJSONArray("subjects")),subject){subject=it}
  OutlinedTextField(title,{title=it},label={Text("Exam Title")},modifier=Modifier.fillMaxWidth())
  OutlinedTextField(day,{day=it},label={Text("Exam Date (YYYY-MM-DD)")})
@@ -32,11 +33,8 @@ import java.time.ZoneId
  }
  TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}
  val visible=rows.filter{r->(status=="All"||(status=="Published")==r.optBoolean("published"))&&(batchFilter.isEmpty()||r.optString("batch")==batchFilter)&&listOf("title","batch","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)}}.sortedByDescending{it.optString("exam_day")}
- Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
- Text("Examination Overview",style=MaterialTheme.typography.titleMedium)
- Text("Total Exams: ${rows.size} • Published: ${rows.count{it.optBoolean("published")}}")
- if(staff)Text("Draft: ${rows.count{!it.optBoolean("published")}}")
- }}
+ ModuleSection("Examination Overview")
+ ModuleMetrics(listOf(Triple("Total Exams",rows.size.toString(),ExamAccent),Triple("Published",rows.count{it.optBoolean("published")}.toString(),AttendanceAccent)) + if(staff) listOf(Triple("Draft",rows.count{!it.optBoolean("published")}.toString(),TeacherAccent)) else emptyList())
  OutlinedTextField(search,{search=it},label={Text("Search Exam, Batch or Subject")},singleLine=true,modifier=Modifier.fillMaxWidth())
  if(staff){
  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("All","Draft","Published").forEach{v->FilterChip(status==v,{status=v},label={Text(v)})}}
@@ -48,7 +46,7 @@ import java.time.ZoneId
  if(visible.isEmpty()&&!busy)Text("No Exams Match These Filters")
  visible.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
  val published=r.optBoolean("published");val max=r.getInt("full_marks");val minimum=r.getInt("pass_marks")
- Text(r.optString("title"),style=MaterialTheme.typography.titleLarge);Text("${r.optString("batch")} • ${r.optString("subject")}");Text("${r.optString("exam_day")} • Full: $max • Pass: $minimum");Text(if(published) "Published" else "Draft")
+ ModuleRecord(r.optString("title"),"${r.optString("batch")} • ${r.optString("subject")}",ExamAccent);Text("${r.optString("exam_day")} • Full: $max • Pass: $minimum");ModuleTag(if(published) "Published" else "Draft",if(published) AttendanceAccent else ExamAccent)
  val roster=items(r.optJSONArray("roster"));val entered=roster.count{!it.isNull("marks")}
  if(staff){Text("Marks Entered: $entered / ${roster.size}");if(roster.isNotEmpty())LinearProgressIndicator(progress={entered.toFloat()/roster.size},modifier=Modifier.fillMaxWidth());if(published)Text("Passed: ${roster.count{!it.isNull("marks")&&it.optInt("marks")>=minimum}} • Failed: ${roster.count{!it.isNull("marks")&&it.optInt("marks")<minimum}}")}
  roster.filter{it.optString("name").contains(studentSearch.trim(),ignoreCase=true)}.forEach{s->key(s.getString("id")){

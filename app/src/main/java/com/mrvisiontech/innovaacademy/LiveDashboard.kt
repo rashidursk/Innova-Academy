@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
@@ -34,22 +35,23 @@ import java.util.Date
   if(data==null){
    cache.read(host,role,token)?.let { data=it.getJSONObject("metrics");lastSync=it.getLong("time");cached=true }
   }
+  var failures=0
   while(isActive){
    busy=true;failed=false
    try{
     data=withContext(Dispatchers.IO){JSONObject(api("/rest/v1/rpc/academy_dashboard","{}"))}
     val now=System.currentTimeMillis()
-    lastSync=now;cached=false
+    lastSync=now;cached=false;failures=0
     data?.let{cache.save(host,role,token,it,now)}
-   }catch(e:CancellationException){throw e}catch(e:Exception){failed=true}finally{busy=false}
-   delay(if(failed) 30000L else 60000L)
+   }catch(e:CancellationException){throw e}catch(e:Exception){failed=true;failures=(failures+1).coerceAtMost(4)}finally{busy=false}
+   delay(if(failed) (30000L shl (failures-1).coerceAtLeast(0)).coerceAtMost(240000L) else 60000L)
   }
  }
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("লাইভ তথ্য","Live Overview"),style=MaterialTheme.typography.titleMedium);TextButton(onClick={refresh++},enabled=!busy&&foreground){Text(tr("রিফ্রেশ","Refresh"))}}
  if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
  lastSync?.let{Text(tr("শেষ আপডেট: ","Last Synced: ")+DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)),style=MaterialTheme.typography.labelSmall)}
  if(cached) Text(tr("সংরক্ষিত তথ্য — লাইভ নয়","Cached data — not live"),color=MaterialTheme.colorScheme.tertiary)
- if(failed) Text(tr("আপডেট ব্যর্থ। পূর্বের তথ্য পুরোনো হতে পারে।","Sync failed. Previous data may be outdated."),color=MaterialTheme.colorScheme.error)
+ if(failed) AcademyStatus(tr("সংযোগ সমস্যা","Connection Problem"),tr("আপডেট ব্যর্থ। পূর্বের তথ্য পুরোনো হতে পারে।","Sync failed. Previous data may be outdated."),true,if(foreground&&!busy) {{refresh++}} else null)
  data?.let{d->
   val total=listOf("present","late","absent","leave").sumOf{d.optLong(it)}
   val attendance=if(total==0L) "—" else "${((d.optLong("present")+d.optLong("late"))*100.0/total).toInt()}%"
@@ -59,6 +61,7 @@ import java.util.Date
    "guardian"->listOf(tr("আমার সন্তান","My Children") to d.optString("children","—"),tr("উপস্থিতি (মাস)","Attendance (Month)") to attendance,tr("অসম্পূর্ণ বাড়ির কাজ","Pending Homework") to d.optString("homework","—"))
    else->listOf(tr("উপস্থিতি (মাস)","Attendance (Month)") to attendance,tr("অসম্পূর্ণ বাড়ির কাজ","Pending Homework") to d.optString("homework","—"))
   }
-  metrics.chunked(2).forEach{pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEach{(label,value)->OutlinedCard(Modifier.weight(1f)){Column(Modifier.padding(12.dp)){Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(label,style=MaterialTheme.typography.labelMedium)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
+  val accents=listOf(Color(0xFF2563EB),Color(0xFF7C3AED),Color(0xFF00866A),Color(0xFFB45309))
+  metrics.chunked(2).forEachIndexed{rowIndex,pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEachIndexed{index,(label,value)->val accent=accents[(rowIndex*2+index)%accents.size];Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=accent.copy(alpha=0.12f),contentColor=MaterialTheme.colorScheme.onSurface)){Column(Modifier.padding(14.dp)){LinearProgressIndicator(progress={1f},modifier=Modifier.width(28.dp),color=accent,trackColor=accent);Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(label,style=MaterialTheme.typography.labelMedium)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
  }
 }

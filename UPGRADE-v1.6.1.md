@@ -1,0 +1,2 @@
+# v1.6.1 Academic module visual upgrade
+Shared banners, accent tags and record headings for examinations, MCQ, routine, classroom and document library. MCQ question numbering and answered count, homework submission progress, routine metrics, document counts and grouped report metrics. Existing RPC payloads, SQL, signing and package unchanged. No new migration. APK compilation and device testing pending.

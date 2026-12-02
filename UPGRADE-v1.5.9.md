@@ -1,0 +1,1 @@
+v1.5.9: gradient login hero, error card, session progress, compact navigation, version-aware About dialog, colorful live metric cards. No SQL or signing changes. Android compilation and device testing pending.

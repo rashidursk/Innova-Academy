@@ -17,12 +17,12 @@ import androidx.compose.ui.unit.dp
  fun items(a:JSONArray?)=if(a==null) emptyList() else (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(name:String,data:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$name",data.toString())}
  suspend fun refresh(){rows=items(JSONArray(call("routine_list")));if(admin)options=JSONObject(call("routine_options"))}
- fun task(action:suspend ()->Unit){busy=true;msg="";scope.launch{try{action()}catch(e:Exception){msg="Operation failed. Check permissions, schema and schedule conflicts."}finally{busy=false}}}
+ fun task(action:suspend ()->Unit){if(busy)return;busy=true;msg="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){msg="Operation failed. Check permissions, schema and schedule conflicts."}finally{busy=false}}}
  LaunchedEffect(Unit){if(!demo)task{refresh()} else rows=(1..6).map{d->JSONObject().put("weekday",d).put("starts","09:00").put("ends","10:00").put("batch","Morning").put("subject",if(d%2==0)"English" else "Mathematics").put("teacher","Sample Teacher")}}
- HorizontalDivider();Text("Class Routine",style=MaterialTheme.typography.headlineSmall)
+ ModuleBanner("Class Routine","Weekly Schedule • Classes • Teachers",RoutineAccent)
  if(demo)Text("Demo mode: sample weekly routine")
  if(admin&&!demo){
- Text(if(id.isEmpty())"New Weekly Class" else "Edit Weekly Class")
+ ModuleSection(if(id.isEmpty())"New Weekly Class" else "Edit Weekly Class")
  RoutineChoice("Batch",items(options.optJSONArray("batches")),batch,!busy){batch=it}
  RoutineChoice("Teacher",items(options.optJSONArray("teachers")),teacher,!busy){teacher=it}
  RoutineChoice("Subject",items(options.optJSONArray("subjects")),subject,!busy){subject=it}
@@ -34,7 +34,8 @@ import androidx.compose.ui.unit.dp
  }
  val currentDay=LocalDate.now(ZoneId.of("Asia/Kolkata")).dayOfWeek.value
  val visible=rows.filter{r->(!today||r.optInt("weekday")==currentDay)&&(filterDay==0||r.optInt("weekday")==filterDay)&&(batchFilter.isEmpty()||r.optString("batch")==batchFilter)&&(status=="All"||(status=="Cancelled")==r.optBoolean("cancelled"))&&listOf("batch","teacher","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)}}.sortedWith(compareBy<JSONObject>{it.optInt("weekday")}.thenBy{it.optString("starts")})
- Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Weekly Overview",style=MaterialTheme.typography.titleMedium);Text("Scheduled: ${rows.count{!it.optBoolean("cancelled")}}  •  Cancelled: ${rows.count{it.optBoolean("cancelled")}}");Text("Today's Classes: ${rows.count{it.optInt("weekday")==currentDay&&!it.optBoolean("cancelled")}}")}}
+ ModuleSection("Weekly Overview")
+ ModuleMetrics(listOf(Triple("Scheduled",rows.count{!it.optBoolean("cancelled")}.toString(),RoutineAccent),Triple("Cancelled",rows.count{it.optBoolean("cancelled")}.toString(),GuardianAccent),Triple("Today’s Classes",rows.count{it.optInt("weekday")==currentDay&&!it.optBoolean("cancelled")}.toString(),AttendanceAccent)))
  OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),label={Text("Search Batch, Subject or Teacher")},singleLine=true)
  Row{FilterChip(today,{today=!today;if(today)filterDay=0},label={Text("Today Only")});TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}}
  RoutineChoice("Weekday",listOf(JSONObject().put("id","0").put("name","All Days"))+days.mapIndexed{i,d->JSONObject().put("id",(i+1).toString()).put("name",d)},filterDay.toString(),true){filterDay=it.toInt();today=false}
@@ -44,8 +45,8 @@ import androidx.compose.ui.unit.dp
  Text("Showing ${visible.size} of ${rows.size} Weekly Slots")
  if(visible.isEmpty()&&!busy)Text("No Classes Match These Filters")
  visible.groupBy{it.optInt("weekday")}.forEach{(weekday,slots)->
- Text(days.getOrElse(weekday-1){"Unknown Day"},style=MaterialTheme.typography.titleMedium)
- slots.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("${r.optString("starts").take(5)} – ${r.optString("ends").take(5)}",style=MaterialTheme.typography.titleMedium);Text(r.optString("subject"),style=MaterialTheme.typography.titleLarge);Text("Batch: ${r.optString("batch")}");Text("Teacher: ${r.optString("teacher")}");if(r.optBoolean("cancelled"))Text("Cancelled",color=MaterialTheme.colorScheme.error) else Text("Scheduled",color=MaterialTheme.colorScheme.primary);if(admin&&!demo)TextButton(enabled=!busy,onClick={id=r.getString("id");batch=r.getString("batch_id");teacher=r.getString("teacher_id");subject=r.getString("subject_id");day=r.getInt("weekday");start=r.getString("starts");end=r.getString("ends");cancelled=r.getBoolean("cancelled")}){Text("Edit / Reschedule")}}}}
+ ModuleTag(days.getOrElse(weekday-1){"Unknown Day"},RoutineAccent)
+ slots.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){ModuleRecord(r.optString("subject"),"${r.optString("starts").take(5)} – ${r.optString("ends").take(5)}",RoutineAccent);Text("Batch: ${r.optString("batch")}");Text("Teacher: ${r.optString("teacher")}");if(r.optBoolean("cancelled"))Text("Cancelled",color=MaterialTheme.colorScheme.error) else Text("Scheduled",color=MaterialTheme.colorScheme.primary);if(admin&&!demo)TextButton(enabled=!busy,onClick={id=r.getString("id");batch=r.getString("batch_id");teacher=r.getString("teacher_id");subject=r.getString("subject_id");day=r.getInt("weekday");start=r.getString("starts");end=r.getString("ends");cancelled=r.getBoolean("cancelled")}){Text("Edit / Reschedule")}}}}
  }
 
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg);OutlinedButton(enabled=!busy,onClick=close){Text("Close")}

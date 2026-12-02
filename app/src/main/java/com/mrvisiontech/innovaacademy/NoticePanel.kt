@@ -70,17 +70,11 @@ import java.util.Locale
    }
   }
  }
- Text("Notice Board",style=MaterialTheme.typography.headlineSmall)
+ ModuleBanner("Notice Board","Academy announcements and important updates",NoticeAccent)
  if(demo){Text("Demo Mode • Sample Notice");Card{Column(Modifier.padding(12.dp)){Text("Monthly Examination",style=MaterialTheme.typography.titleMedium);Text("Please check the examination schedule.")}};return}
  val active=rows.filter{!it.optBoolean("archived")}
- Card(Modifier.fillMaxWidth()){
-  Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-   Text("Notice Overview",style=MaterialTheme.typography.titleMedium)
-   Text("Active: ${active.size}  •  Unread: ${active.count{!it.optBoolean("is_read")}}")
-   Text("Urgent: ${active.count{it.optBoolean("urgent")}}  •  History: ${rows.size-active.size}")
-   Text("Counts reflect loaded notices",style=MaterialTheme.typography.labelSmall)
-  }
- }
+ ModuleMetrics(listOf(Triple("Active",active.size.toString(),ReportAccent),Triple("Unread",active.count{!it.optBoolean("is_read")}.toString(),StudentAccent),Triple("Urgent",active.count{it.optBoolean("urgent")}.toString(),NoticeAccent),Triple("History",(rows.size-active.size).toString(),SettingsAccent)))
+ Text("Counts reflect loaded notices",style=MaterialTheme.typography.labelSmall)
  if(staff){
   OutlinedButton(enabled=!busy,onClick={composing=!composing}){Text(if(composing)"Hide Composer" else "Create Notice")}
   if(composing){
@@ -97,20 +91,20 @@ import java.util.Locale
  Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("All","Unread","Urgent","Read","History").forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}
  Row{TextButton(enabled=!busy,onClick={task{refresh(true)}}){Text("Refresh")};TextButton(onClick={filter="All";search=""}){Text("Reset Filters")}}
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
- if(stale)Text("Sync Failed. Notices May Be Outdated.",color=MaterialTheme.colorScheme.error)
+ if(stale) AcademyStatus("Notice Sync Failed","Notices May Be Outdated.",true,if(!busy) {{task{refresh(true)}}} else null)
  if(msg.isNotBlank())Text(msg)
  val visible=rows.filter{r->
   val archived=r.optBoolean("archived")
   (when(filter){"History"->archived;"Unread"->!archived&&!r.optBoolean("is_read");"Urgent"->!archived&&r.optBoolean("urgent");"Read"->!archived&&r.optBoolean("is_read");else->!archived})&&listOf("title","body","batch").any{r.optString(it).contains(search.trim(),ignoreCase=true)}
  }.sortedWith(compareByDescending<JSONObject>{it.optBoolean("urgent")}.thenByDescending{runCatching{OffsetDateTime.parse(it.optString("created_at")).toInstant().toEpochMilli()}.getOrDefault(0L)})
  Text("Showing ${visible.size} Notices",style=MaterialTheme.typography.labelMedium)
- if(loaded&&visible.isEmpty()&&!busy)Text("No Notices Match These Filters")
+ if(loaded&&visible.isEmpty()&&!busy&&!stale) AcademyStatus("No Notices Found","Try Another Search or Filter.",false)
  visible.forEach{r->key(r.getString("id")){
   val isUrgent=r.optBoolean("urgent");val read=r.optBoolean("is_read")
   val date=runCatching{OffsetDateTime.parse(r.optString("created_at")).atZoneSameInstant(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a",Locale.ENGLISH))+" IST"}.getOrElse{r.optString("created_at").take(10)}
   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=if(isUrgent)MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)){
    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    Text(listOfNotNull(if(isUrgent)"Urgent" else null,if(read)"Read" else "Unread",if(r.optBoolean("archived"))"Archived" else null).joinToString(" • "),style=MaterialTheme.typography.labelMedium)
+    ModuleTag(listOfNotNull(if(isUrgent)"Urgent" else null,if(read)"Read" else "Unread",if(r.optBoolean("archived"))"Archived" else null).joinToString(" • "),if(isUrgent) NoticeAccent else if(read) SettingsAccent else StudentAccent)
     Text(r.optString("title"),style=MaterialTheme.typography.titleLarge)
     Text(r.optString("batch")+" • "+date,style=MaterialTheme.typography.bodySmall)
     HorizontalDivider();Text(r.optString("body"))

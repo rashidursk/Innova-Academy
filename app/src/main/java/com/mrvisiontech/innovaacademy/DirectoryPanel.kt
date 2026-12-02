@@ -34,11 +34,13 @@ fun DirectoryPanel(teacher:Boolean,demo:Boolean,close:()->Unit,api:(String,Strin
  suspend fun reload(){if(!demo){records=fetch("/rest/v1/$kind?select=*&order=name.asc");if(!teacher){students=fetch("/rest/v1/admissions?select=id,name,student_code&order=name.asc");links=fetch("/rest/v1/guardian_admissions?select=*")}}}
  fun runTask(action:suspend ()->Unit){busy=true;status="";scope.launch{try{action()}catch(e:Exception){status="Operation failed. Check login and database migration; refresh before retrying."}finally{busy=false}}}
  LaunchedEffect(Unit){runTask{reload()}}
- HorizontalDivider();Text(if(teacher) "Teacher Directory" else "Guardian Directory",style=MaterialTheme.typography.headlineSmall)
+ val accent=if(teacher) TeacherAccent else GuardianAccent
+ ModuleBanner(if(teacher) "Teacher Directory" else "Guardian Directory",if(teacher) "Staff • Subjects • Batches" else "Family • Contact • Linked Students",accent)
  if(demo) Text("Demo only • No cloud writes; links require cloud admission records")
  if(discard) AlertDialog(onDismissRequest={discard=false},title={Text("Discard Changes?")},text={Text("Unsaved changes will be lost.")},confirmButton={TextButton(onClick={discard=false;form=false}){Text("Discard")}},dismissButton={TextButton(onClick={discard=false}){Text("Keep Editing")}})
  fun cancelForm(){if(values.toList()!=original || active!=originalActive) discard=true else form=false}
  if(form){
+ ModuleSection(if(editing.isBlank()) "New Registration" else "Edit Profile")
  fields.forEachIndexed{i,k->OutlinedTextField(values[i],{values[i]=it},label={Text(k.replaceFirstChar{it.uppercase()})},enabled=!busy,modifier=Modifier.fillMaxWidth())}
  Row{Checkbox(active,{active=it},enabled=!busy);Text("Active Record")}
  Button(enabled=!busy && values[0].isNotBlank(),onClick={val data=JSONObject();fields.forEachIndexed{i,k->data.put(k,values[i].trim())};data.put("active",active);val id=editing;runTask{
@@ -48,7 +50,7 @@ fun DirectoryPanel(teacher:Boolean,demo:Boolean,close:()->Unit,api:(String,Strin
  }else if(profile!=null){
  val r=profile!!
  ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
- Text(r.optString("name"),style=MaterialTheme.typography.headlineSmall)
+ ModuleIdentity(r.optString("name"),r.optString("code"),accent,r.optBoolean("active"))
  Text("${if(teacher) "Teacher" else "Guardian"} Code: ${r.optString("code")}")
  Text("Phone: ${r.optString("phone").ifBlank{"Not Provided"}}")
  if(teacher){
@@ -71,7 +73,7 @@ fun DirectoryPanel(teacher:Boolean,demo:Boolean,close:()->Unit,api:(String,Strin
  TextButton(enabled=!busy,onClick={linking="";studentQuery=""}){Text("Back to Directory")}
  }else{
  if(teacher){
- Text("Loaded Teachers: ${records.size} • Active: ${records.count{it.optBoolean("active")}} • Inactive: ${records.count{!it.optBoolean("active")}}")
+ ModuleMetrics(listOf(Triple("Loaded Teachers",records.size.toString(),accent),Triple("Active",records.count{it.optBoolean("active")}.toString(),AttendanceAccent),Triple("Inactive",records.count{!it.optBoolean("active")}.toString(),GuardianAccent)))
  AcademyChoice("Status",teacherStatus,listOf("All","Active","Inactive"),!busy){teacherStatus=it}
  AcademyChoice("Subject",teacherSubject,listOf("All")+records.map{it.optString("subject")}.filter{it.isNotBlank()&&it!="All"}.distinct().sorted(),!busy){teacherSubject=it}
  AcademyChoice("Batch",teacherBatch,listOf("All")+records.map{it.optString("batch")}.filter{it.isNotBlank()&&it!="All"}.distinct().sorted(),!busy){teacherBatch=it}
@@ -79,7 +81,7 @@ fun DirectoryPanel(teacher:Boolean,demo:Boolean,close:()->Unit,api:(String,Strin
  TextButton(onClick={query="";teacherStatus="All";teacherSubject="All";teacherBatch="All";teacherSort="Name A-Z"}){Text("Reset Filters")}
  }
  if(!teacher){
- Text("Loaded Guardians: ${records.size} • Active: ${records.count{it.optBoolean("active")}} • Inactive: ${records.count{!it.optBoolean("active")}}")
+ ModuleMetrics(listOf(Triple("Loaded Guardians",records.size.toString(),accent),Triple("Active",records.count{it.optBoolean("active")}.toString(),AttendanceAccent),Triple("Inactive",records.count{!it.optBoolean("active")}.toString(),FeeAccent)))
  AcademyChoice("Status",teacherStatus,listOf("All","Active","Inactive"),!busy){teacherStatus=it}
  AcademyChoice("Relationship",guardianRelationship,listOf("All")+records.map{it.optString("relationship")}.filter{it.isNotBlank()&&it!="All"}.distinct().sorted(),!busy){guardianRelationship=it}
  if(!demo) AcademyChoice("Children",guardianLinkFilter,listOf("All","Linked","Not Linked"),!busy){guardianLinkFilter=it}
@@ -97,7 +99,7 @@ fun DirectoryPanel(teacher:Boolean,demo:Boolean,close:()->Unit,api:(String,Strin
  }
  val visible=if(teacherSort=="Name Z-A") matching.sortedByDescending{it.optString("name").lowercase()} else matching.sortedBy{it.optString("name").lowercase()}
  Text("Showing ${visible.size} ${if(teacher) "Teachers" else "Guardians"}");if(visible.isEmpty()&&!busy) Text("No matching records.")
- visible.forEach{r->ElevatedCard(modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(r.optString("name"),style=MaterialTheme.typography.titleMedium);Text(r.optString("code"));Text(r.optString("phone"));if(teacher){Text("Subject: ${r.optString("subject")}");Text("Batch: ${r.optString("batch")}");}else{Text("Relationship: ${r.optString("relationship")}");Text("Loaded Linked Children: ${links.count{it.optString("guardian_id")==r.optString("id")}}")};TextButton(enabled=!busy,onClick={profile=r}){Text("View Profile")};Text(if(r.optBoolean("active")) "Active" else "Inactive");TextButton(enabled=!busy,onClick={editing=r.getString("id");fields.forEachIndexed{i,k->values[i]=r.optString(k)};active=r.optBoolean("active");original=values.toList();originalActive=active;form=true}){Text("Edit Profile")};if(!teacher&&!demo) TextButton(enabled=!busy,onClick={linking=r.getString("id");studentQuery=""}){Text("Manage Children")}}}}
+ visible.forEach{r->ElevatedCard(modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){ModuleIdentity(r.optString("name"),r.optString("code"),accent,r.optBoolean("active"));Text(r.optString("phone"));if(teacher){Text("Subject: ${r.optString("subject")}");Text("Batch: ${r.optString("batch")}");}else{Text("Relationship: ${r.optString("relationship")}");Text("Loaded Linked Children: ${links.count{it.optString("guardian_id")==r.optString("id")}}")};TextButton(enabled=!busy,onClick={profile=r}){Text("View Profile")};Text(if(r.optBoolean("active")) "Active" else "Inactive");TextButton(enabled=!busy,onClick={editing=r.getString("id");fields.forEachIndexed{i,k->values[i]=r.optString(k)};active=r.optBoolean("active");original=values.toList();originalActive=active;form=true}){Text("Edit Profile")};if(!teacher&&!demo) TextButton(enabled=!busy,onClick={linking=r.getString("id");studentQuery=""}){Text("Manage Children")}}}}
  }
  if(busy) LinearProgressIndicator(Modifier.fillMaxWidth());if(status.isNotBlank()) Text(status);OutlinedButton(enabled=!busy,onClick={if(form) cancelForm() else close()}){Text("Close Directory")}
 }

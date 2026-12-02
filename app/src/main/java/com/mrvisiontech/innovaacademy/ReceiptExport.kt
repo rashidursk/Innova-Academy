@@ -50,9 +50,7 @@ private fun drawReceipt(c:Canvas,r:ReceiptDetails){
   val clean=s.replace('\n',' ').replace('\r',' ');p.textSize=size*minOf(1f,width/p.measureText(clean).coerceAtLeast(1f));c.drawText(clean,x,y,p)
  }
  c.drawColor(Color.WHITE)
- rect(0f,0f,595f,112f,green)
- text("INNOVA ACADEMY",32f,43f,27f,Color.WHITE,true)
- text("FEE PAYMENT RECEIPT",32f,76f,15f,Color.WHITE)
+ DocumentStyle.header(c,"FEE PAYMENT RECEIPT",112f)
  text("RECEIPT NUMBER",32f,140f,10f,muted,true)
  text(r.number,32f,161f,13f,ink,true)
  rect(32f,180f,531f,84f,pale)
@@ -68,8 +66,7 @@ private fun drawReceipt(c:Canvas,r:ReceiptDetails){
  text("not the balance at the time of this payment.",32f,666f,11f,muted)
  rect(32f,700f,531f,1f,green)
  text("Computer-generated payment receipt",32f,724f,12f,ink,true)
- text("INNOVA ACADEMY  |  MR VisionTech",32f,749f,11f,muted)
- text("1 / 1",520f,804f,10f,muted,width=43f)
+ DocumentStyle.footer(c,"1 / 1")
 }
 
 @Composable fun ReceiptExport(charge:JSONObject,payment:JSONObject){
