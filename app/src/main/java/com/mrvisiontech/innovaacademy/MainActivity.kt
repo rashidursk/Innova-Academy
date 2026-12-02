@@ -32,7 +32,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlin.concurrent.thread
 
-private class HttpFailure(val status:Int): java.io.IOException("HTTP $status")
+internal class HttpFailure(val status:Int): java.io.IOException("HTTP $status")
 private class SessionRejected: Exception()
 
 class MainActivity : ComponentActivity() {
@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
      }
      val quick=when(role){"admin"->listOf("Admissions","Attendance Entry","Fees","Notices","Exams","Reports");"teacher"->listOf("Class Routine","Attendance Entry","Homework","Marks Entry");"guardian"->listOf("Attendance","Results","Fees","Homework");else->listOf("Class Routine","Homework","Results","Online MCQ")}
      val visible=if(tab=="Home") quick else menus[role].orEmpty()
-     visible.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) { pair.forEach { m -> OutlinedCard(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=72.dp)){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Icon(moduleIcon(m),null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(26.dp));Text(label(m),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))}} }; if(pair.size==1) Spacer(Modifier.weight(1f)) } }
+     visible.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) { pair.forEach { m -> Card(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=84.dp),colors=CardDefaults.cardColors(containerColor=moduleAccent(m).copy(alpha=if(dark) 0.23f else 0.10f),contentColor=MaterialTheme.colorScheme.onSurface)){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.size(40.dp).background(moduleAccent(m),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(moduleIcon(m),null,tint=Color.White,modifier=Modifier.size(24.dp))};Text(label(m),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))}} }; if(pair.size==1) Spacer(Modifier.weight(1f)) } }
      if(tab=="Home") OutlinedButton(onClick={tab="Modules"},modifier=Modifier.fillMaxWidth()){Text(tr("সকল মডিউল দেখুন","View All Modules"))}
 
      }
@@ -220,4 +220,15 @@ class MainActivity : ComponentActivity() {
   val c=target.openConnection() as HttpsURLConnection
   try { c.instanceFollowRedirects=false;c.connectTimeout=15000;c.readTimeout=15000;c.setRequestProperty("apikey",key);if(token!=null)c.setRequestProperty("Authorization","Bearer $token");if(body!=null){c.requestMethod=method;c.doOutput=true;c.setRequestProperty("Content-Type","application/json");c.outputStream.use{it.write(body.toByteArray())}};val status=c.responseCode;if(status !in 200..299) throw HttpFailure(status);return c.inputStream.bufferedReader().use{it.readText()} } finally {c.disconnect()}
  }
+}
+
+private fun moduleAccent(m:String):Color = when(m){
+ "Students","Admissions"->Color(0xFF2563EB)
+ "Teachers","Homework"->Color(0xFF6941C6)
+ "Guardians","Notices"->Color(0xFFBE185D)
+ "Fees"->Color(0xFFB45309)
+ "Study Materials","Document Library"->Color(0xFF007C91)
+ "Exams","Results","Marks Entry","Online MCQ"->Color(0xFF925D0A)
+ "Attendance","Attendance Entry"->Color(0xFF16803C)
+ else->Color(0xFF087C70)
 }

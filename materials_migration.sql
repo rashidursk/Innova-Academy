@@ -12,3 +12,7 @@ create or replace function public.study_list() returns table(id uuid,title text,
 revoke all on function public.study_list() from public,anon;
 grant execute on function public.study_list() to authenticated;
 commit;
+
+-- Policy helper permissions: required for authenticated RLS evaluation.
+revoke execute on function public.attendance_role(), public.classroom_read(uuid), public.exam_staff(uuid,uuid) from public, anon;
+grant execute on function public.attendance_role(), public.classroom_read(uuid), public.exam_staff(uuid,uuid) to authenticated;

@@ -1,5 +1,10 @@
 package com.mrvisiontech.innovaacademy
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -10,6 +15,8 @@ import org.json.*
 import java.time.LocalDate
 
 @Composable fun ClassroomPanel(kind:String,role:String,demo:Boolean,close:()->Unit,api:(String,String?)->String){
+ val dbKind=if(kind=="Study Materials") "Study materials" else kind
+ val accent=if(kind=="Homework") Color(0xFF5145B5) else Color(0xFF007C91)
  val scope=rememberCoroutineScope(); val staff=role in listOf("admin","teacher")
  var busy by remember{mutableStateOf(false)}; var msg by remember{mutableStateOf("")}; var rows by remember{mutableStateOf(emptyList<JSONObject>())}; var options by remember{mutableStateOf(JSONObject())}
  var batch by remember{mutableStateOf("")}; var subject by remember{mutableStateOf("")}; var title by remember{mutableStateOf("")}; var body by remember{mutableStateOf("")}; var deadline by remember{mutableStateOf(LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(7).toString())}
@@ -18,12 +25,13 @@ import java.time.LocalDate
  fun due(r:JSONObject)=runCatching{LocalDate.parse(r.optString("deadline"))}.getOrNull()
  fun items(a:JSONArray?)=if(a==null) emptyList() else (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(name:String,data:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$name",data.toString())}
- suspend fun refresh(){rows=items(JSONArray(call("classroom_list",JSONObject().put("p_kind",kind))));if(staff)options=JSONObject(call("classroom_options"))}
- fun task(action:suspend ()->Unit){busy=true;msg="";scope.launch{try{action()}catch(e:Exception){msg="Operation failed. Check connection, permissions and deadline."}finally{busy=false}}}
+ suspend fun refresh(){rows=items(JSONArray(call("classroom_list",JSONObject().put("p_kind",dbKind))));if(staff)options=JSONObject(call("classroom_options"))}
+ fun task(action:suspend ()->Unit){busy=true;msg="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:HttpFailure){msg=when(e.status){401->"Session expired. Sign in again.";403->"Access denied. Check your batch and subject permissions.";400->"Server rejected the request. Check the selected batch, subject and input.";else->"Server request failed (HTTP ${e.status}). Try again."}}catch(e:Exception){msg="Unable to complete request. Check connection and try again."}finally{busy=false}}}
  LaunchedEffect(Unit){if(!demo)task{refresh()}}
- HorizontalDivider();Text(kind,style=MaterialTheme.typography.headlineSmall)
+ Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(accent,Color(0xFF174D73))),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(kind,color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text(if(staff) "Create and manage learning content" else "Explore your classroom resources",color=Color.White);Text("${rows.size} Published",color=Color.White,style=MaterialTheme.typography.labelLarge)}
  if(demo)Text("Demo mode: cloud classroom disabled")
  if(staff&&!demo){
+ Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Create New",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
  ClassroomChoice("Batch",items(options.optJSONArray("batches")),batch,!busy){batch=it}
  ClassroomChoice("Subject",items(options.optJSONArray("subjects")),subject,!busy){subject=it}
  OutlinedTextField(title,{title=it},label={Text("Title")},modifier=Modifier.fillMaxWidth())
@@ -32,7 +40,8 @@ import java.time.LocalDate
  OutlinedTextField(deadline,{deadline=it},label={Text("Deadline (YYYY-MM-DD)")},isError=runCatching{LocalDate.parse(deadline)>=today}.getOrDefault(false).not())
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){TextButton(onClick={deadline=today.toString()}){Text("Today")};TextButton(onClick={deadline=today.plusDays(7).toString()}){Text("Next Week")}}
  }
- Button(enabled=!busy&&batch.isNotBlank()&&subject.isNotBlank()&&title.isNotBlank()&&body.isNotBlank()&&(kind!="Homework"||runCatching{LocalDate.parse(deadline)>=today}.getOrDefault(false)),onClick={task{call("classroom_create",JSONObject().put("p_batch",batch).put("p_subject",subject).put("p_kind",kind).put("p_title",title.trim()).put("p_body",body.trim()).put("p_deadline",if(kind=="Homework")deadline else JSONObject.NULL));title="";body="";refresh();msg="Published"}}){Text("Publish")}
+ Button(modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=Color.White),enabled=!busy&&batch.isNotBlank()&&subject.isNotBlank()&&title.isNotBlank()&&title.length<=200&&body.isNotBlank()&&body.length<=20000&&(kind!="Homework"||runCatching{LocalDate.parse(deadline)>=today}.getOrDefault(false)),onClick={task{call("classroom_create",JSONObject().put("p_batch",batch).put("p_subject",subject).put("p_kind",dbKind).put("p_title",title.trim()).put("p_body",body.trim()).put("p_deadline",if(kind=="Homework")deadline else JSONObject.NULL));title="";body="";refresh();msg="Published"}}){Text("Publish")}
+ }}
  }
  TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}
  if(!demo){
@@ -44,7 +53,7 @@ import java.time.LocalDate
  if(kind=="Homework")Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("All","Upcoming","Past Due").forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}
  }
  val visible=rows.filter{r->listOf("title","batch","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)} && (kind!="Homework" || when(filter){"Upcoming"->due(r)?.let{!it.isBefore(today)}==true;"Past Due"->due(r)?.isBefore(today)==true;else->true})}.let{list->if(kind=="Homework")list.sortedBy{due(it)?:LocalDate.MAX}else list}
- if(!busy&&!demo&&visible.isEmpty())Text("No matching records")
+ if(!busy&&!demo&&visible.isEmpty())Card(Modifier.fillMaxWidth()){Column(Modifier.padding(20.dp)){Text("No Matching Records",style=MaterialTheme.typography.titleMedium);Text("Published content will appear here.")}}
  visible.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(r.optString("title"),style=MaterialTheme.typography.titleMedium);Text("${r.optString("batch")} • ${r.optString("subject")}");Text(r.optString("body"));if(kind=="Homework"){
  Text("Due: ${r.optString("deadline")}",color=if(due(r)?.isBefore(today)==true)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
  val submissions=items(r.optJSONArray("submissions")); val completed=submissions.count{!it.isNull("answer")}
@@ -55,6 +64,6 @@ import java.time.LocalDate
  if(staff&&submitted){var feedback by remember{mutableStateOf(if(s.isNull("feedback"))"" else s.optString("feedback"))};OutlinedTextField(feedback,{feedback=it},label={Text("Feedback")});Button(enabled=!busy&&feedback.isNotBlank(),onClick={task{call("classroom_review",JSONObject().put("p_post",r.getString("id")).put("p_student",s.getString("student_id")).put("p_feedback",feedback));refresh();msg="Feedback saved"}}){Text("Save feedback")}}
  }}
  }}}}}
- if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg);OutlinedButton(enabled=!busy,onClick=close){Text("Close")}
+ if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer)){Text(msg,Modifier.padding(14.dp),color=MaterialTheme.colorScheme.onSecondaryContainer)};OutlinedButton(enabled=!busy,onClick=close){Text("Close")}
 }
 @Composable private fun ClassroomChoice(label:String,items:List<JSONObject>,selected:String,enabled:Boolean,choose:(String)->Unit){var open by remember{mutableStateOf(false)};Box{OutlinedButton(enabled=enabled,onClick={open=true}){Text("$label: ${items.firstOrNull{it.optString("id")==selected}?.optString("name")?:"Select"}")};DropdownMenu(open,{open=false}){items.forEach{item->DropdownMenuItem(text={Text(item.optString("name"))},onClick={choose(item.getString("id"));open=false})}}}}

@@ -384,3 +384,7 @@ end $$;
 revoke all on function public.academy_dashboard() from public,anon;
 grant execute on function public.academy_dashboard() to authenticated;
 commit;
+
+-- Policy helper permissions: required for authenticated RLS evaluation.
+revoke execute on function public.attendance_role(), public.classroom_read(uuid), public.exam_staff(uuid,uuid) from public, anon;
+grant execute on function public.attendance_role(), public.classroom_read(uuid), public.exam_staff(uuid,uuid) to authenticated;

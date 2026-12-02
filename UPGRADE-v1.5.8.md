@@ -1,0 +1,1 @@
+Study Materials RPC kind normalized to existing database value; colorful dashboard cards and classroom editor; HTTP status messages; policy helper grants in schema and materials migration. Existing live database already patched: no migration needed. Build and role tests pending. Document attachments remain in Document Library.
