@@ -1,0 +1,1 @@
+Examination overview, exam search, staff batch/status/student filters, marks completion, published pass/fail counts, IST default date, and publish readiness guard. Existing RPCs and schema unchanged. Counts reflect returned roster. Android build and live testing pending.

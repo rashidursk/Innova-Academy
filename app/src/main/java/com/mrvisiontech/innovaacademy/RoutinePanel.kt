@@ -7,9 +7,12 @@ import kotlinx.coroutines.*
 import org.json.*
 import java.time.LocalTime
 import java.time.LocalDate
+import java.time.ZoneId
+import androidx.compose.ui.unit.dp
 
 @Composable fun RoutinePanel(admin:Boolean,demo:Boolean,close:()->Unit,api:(String,String?)->String){
  val scope=rememberCoroutineScope(); var busy by remember{mutableStateOf(false)}; var msg by remember{mutableStateOf("")}; var options by remember{mutableStateOf(JSONObject())}; var rows by remember{mutableStateOf(emptyList<JSONObject>())}; var id by remember{mutableStateOf("")}; var batch by remember{mutableStateOf("")}; var teacher by remember{mutableStateOf("")}; var subject by remember{mutableStateOf("")}; var day by remember{mutableStateOf(1)}; var start by remember{mutableStateOf("09:00")}; var end by remember{mutableStateOf("10:00")}; var cancelled by remember{mutableStateOf(false)}; var today by remember{mutableStateOf(false)}
+ var search by remember{mutableStateOf("")}; var filterDay by remember{mutableStateOf(0)}; var status by remember{mutableStateOf("All")}; var batchFilter by remember{mutableStateOf("")}
  val days=listOf("Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday")
  fun items(a:JSONArray?)=if(a==null) emptyList() else (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(name:String,data:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$name",data.toString())}
@@ -29,8 +32,22 @@ import java.time.LocalDate
  Button(enabled=!busy&&listOf(batch,teacher,subject).all{it.isNotBlank()}&&runCatching{LocalTime.parse(start)<LocalTime.parse(end)}.getOrDefault(false),onClick={task{call("save_routine",JSONObject().put("p_id",if(id.isEmpty())JSONObject.NULL else id).put("p_batch",batch).put("p_teacher",teacher).put("p_subject",subject).put("p_day",day).put("p_start",start).put("p_end",end).put("p_cancel",cancelled));refresh();id="";cancelled=false;msg="Routine saved"}}){Text("Save routine")}
  TextButton(enabled=!busy,onClick={id="";cancelled=false}){Text("New slot")}
  }
- Row{FilterChip(today,{today=!today},label={Text("Today Only")});TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}}
- rows.filter{!today||it.optInt("weekday")==LocalDate.now().dayOfWeek.value}.forEach{r->Card(Modifier.fillMaxWidth()){Column{Text("${days[r.getInt("weekday")-1]} • ${r.optString("starts")}–${r.optString("ends")}");Text("${r.optString("batch")} • ${r.optString("subject")} • ${r.optString("teacher")}");if(r.optBoolean("cancelled"))Text("Cancelled");if(admin&&!demo)TextButton(enabled=!busy,onClick={id=r.getString("id");batch=r.getString("batch_id");teacher=r.getString("teacher_id");subject=r.getString("subject_id");day=r.getInt("weekday");start=r.getString("starts");end=r.getString("ends");cancelled=r.getBoolean("cancelled")}){Text("Edit / Reschedule")}}}}
+ val currentDay=LocalDate.now(ZoneId.of("Asia/Kolkata")).dayOfWeek.value
+ val visible=rows.filter{r->(!today||r.optInt("weekday")==currentDay)&&(filterDay==0||r.optInt("weekday")==filterDay)&&(batchFilter.isEmpty()||r.optString("batch")==batchFilter)&&(status=="All"||(status=="Cancelled")==r.optBoolean("cancelled"))&&listOf("batch","teacher","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)}}.sortedWith(compareBy<JSONObject>{it.optInt("weekday")}.thenBy{it.optString("starts")})
+ Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Weekly Overview",style=MaterialTheme.typography.titleMedium);Text("Scheduled: ${rows.count{!it.optBoolean("cancelled")}}  •  Cancelled: ${rows.count{it.optBoolean("cancelled")}}");Text("Today's Classes: ${rows.count{it.optInt("weekday")==currentDay&&!it.optBoolean("cancelled")}}")}}
+ OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),label={Text("Search Batch, Subject or Teacher")},singleLine=true)
+ Row{FilterChip(today,{today=!today;if(today)filterDay=0},label={Text("Today Only")});TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}}
+ RoutineChoice("Weekday",listOf(JSONObject().put("id","0").put("name","All Days"))+days.mapIndexed{i,d->JSONObject().put("id",(i+1).toString()).put("name",d)},filterDay.toString(),true){filterDay=it.toInt();today=false}
+ RoutineChoice("Batch Filter",listOf(JSONObject().put("id","").put("name","All Batches"))+rows.map{it.optString("batch")}.distinct().sorted().map{JSONObject().put("id",it).put("name",it)},batchFilter,true){batchFilter=it}
+ RoutineChoice("Status",listOf("All","Scheduled","Cancelled").map{JSONObject().put("id",it).put("name",it)},status,true){status=it}
+ TextButton(onClick={search="";filterDay=0;today=false;status="All";batchFilter=""}){Text("Reset Filters")}
+ Text("Showing ${visible.size} of ${rows.size} Weekly Slots")
+ if(visible.isEmpty()&&!busy)Text("No Classes Match These Filters")
+ visible.groupBy{it.optInt("weekday")}.forEach{(weekday,slots)->
+ Text(days.getOrElse(weekday-1){"Unknown Day"},style=MaterialTheme.typography.titleMedium)
+ slots.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text("${r.optString("starts").take(5)} – ${r.optString("ends").take(5)}",style=MaterialTheme.typography.titleMedium);Text(r.optString("subject"),style=MaterialTheme.typography.titleLarge);Text("Batch: ${r.optString("batch")}");Text("Teacher: ${r.optString("teacher")}");if(r.optBoolean("cancelled"))Text("Cancelled",color=MaterialTheme.colorScheme.error) else Text("Scheduled",color=MaterialTheme.colorScheme.primary);if(admin&&!demo)TextButton(enabled=!busy,onClick={id=r.getString("id");batch=r.getString("batch_id");teacher=r.getString("teacher_id");subject=r.getString("subject_id");day=r.getInt("weekday");start=r.getString("starts");end=r.getString("ends");cancelled=r.getBoolean("cancelled")}){Text("Edit / Reschedule")}}}}
+ }
+
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg);OutlinedButton(enabled=!busy,onClick=close){Text("Close")}
 }
 @Composable private fun RoutineChoice(label:String,items:List<JSONObject>,selected:String,enabled:Boolean,choose:(String)->Unit){var open by remember{mutableStateOf(false)};Box{OutlinedButton(enabled=enabled,onClick={open=true}){Text("$label: ${items.firstOrNull{it.optString("id")==selected}?.optString("name")?:"Select"}")};DropdownMenu(open,{open=false}){items.forEach{item->DropdownMenuItem(text={Text(item.optString("name"))},onClick={choose(item.getString("id"));open=false})}}}}

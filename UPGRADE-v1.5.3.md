@@ -1,0 +1,1 @@
+Advanced Class Routine: weekly overview, IST today, search, weekday/batch/status filters, grouped cards. Existing RPCs and server conflict checks unchanged. Counts reflect loaded rows; batch filter uses display names. No migration. Android build not tested.

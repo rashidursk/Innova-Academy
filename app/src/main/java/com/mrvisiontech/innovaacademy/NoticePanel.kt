@@ -1,32 +1,122 @@
 package com.mrvisiontech.innovaacademy
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 import org.json.*
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable fun NoticePanel(role:String,demo:Boolean,api:(String,String?)->String){
- val scope=rememberCoroutineScope(); val staff=role in listOf("admin","teacher")
- var rows by remember{mutableStateOf(emptyList<JSONObject>())}; var batches by remember{mutableStateOf(emptyList<JSONObject>())}
- var busy by remember{mutableStateOf(false)}; var msg by remember{mutableStateOf("")}; var batch by remember{mutableStateOf("")}; var title by remember{mutableStateOf("")}; var body by remember{mutableStateOf("")}; var urgent by remember{mutableStateOf(false)}; var menu by remember{mutableStateOf(false)}; var filter by remember{mutableStateOf("All")}
- fun items(a:JSONArray)=(0 until a.length()).map{a.getJSONObject(it)}
- suspend fun call(name:String,data:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$name",data.toString())}
- suspend fun refresh(){rows=items(JSONArray(call("notice_list")));if(staff)batches=items(JSONArray(call("attendance_batches")))}
- fun task(action:suspend ()->Unit){busy=true;msg="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){msg="Operation failed. Check connection and permissions."}finally{busy=false}}}
- LaunchedEffect(Unit){if(!demo)task{refresh()}}
- Text("Notice Board",style=MaterialTheme.typography.headlineSmall)
- if(demo){Text("Demo mode • Sample notice");Card{Column(Modifier.padding(12.dp)){Text("Monthly examination",style=MaterialTheme.typography.titleMedium);Text("Please check the examination schedule.")}};return}
- if(staff){
- Box{OutlinedButton(enabled=!busy,onClick={menu=true}){Text(batches.firstOrNull{it.optString("id")==batch}?.optString("name")?:if(role=="admin")"All Academy" else "Select Batch")};DropdownMenu(menu,{menu=false}){if(role=="admin")DropdownMenuItem(text={Text("All Academy")},onClick={batch="";menu=false});batches.forEach{b->DropdownMenuItem(text={Text(b.optString("name"))},onClick={batch=b.getString("id");menu=false})}}}
- OutlinedTextField(title,{title=it},label={Text("Notice Title")},modifier=Modifier.fillMaxWidth());OutlinedTextField(body,{body=it},label={Text("Message")},modifier=Modifier.fillMaxWidth())
- Row{Checkbox(urgent,{urgent=it});Text("Urgent Notice",modifier=Modifier.padding(top=12.dp))}
- Button(enabled=!busy&&title.trim().length in 1..200&&body.trim().length in 1..10000&&(role=="admin"||batch.isNotBlank()),onClick={task{call("notice_create",JSONObject().put("p_batch",if(batch.isBlank())JSONObject.NULL else batch).put("p_title",title).put("p_body",body).put("p_urgent",urgent));title="";body="";urgent=false;refresh();msg="Published"}}){Text("Publish notice")}
+ val scope=rememberCoroutineScope()
+ val currentApi by rememberUpdatedState(api)
+ val staff=role in listOf("admin","teacher")
+ var rows by remember(role,demo){mutableStateOf(emptyList<JSONObject>())}
+ var batches by remember(role,demo){mutableStateOf(emptyList<JSONObject>())}
+ var busy by remember{mutableStateOf(false)}
+ var msg by remember{mutableStateOf("")}
+ var stale by remember{mutableStateOf(false)}
+ var loaded by remember{mutableStateOf(false)}
+ var batch by remember{mutableStateOf("")}
+ var title by remember{mutableStateOf("")}
+ var body by remember{mutableStateOf("")}
+ var urgent by remember{mutableStateOf(false)}
+ var menu by remember{mutableStateOf(false)}
+ var filter by remember{mutableStateOf("All")}
+ var search by remember{mutableStateOf("")}
+ var composing by remember{mutableStateOf(false)}
+ var confirmPublish by remember{mutableStateOf(false)}
+ var archiveId by remember{mutableStateOf<String?>(null)}
+ val owner=LocalLifecycleOwner.current
+ var foreground by remember(owner){mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
+ DisposableEffect(owner){
+  val observer=LifecycleEventObserver{_,_->foreground=owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}
+  owner.lifecycle.addObserver(observer)
+  onDispose{owner.lifecycle.removeObserver(observer)}
  }
- Text("Unread: ${rows.count{!it.optBoolean("is_read")&&!it.optBoolean("archived")}}")
- Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("All","Unread","History").forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}
- TextButton(enabled=!busy,onClick={task{refresh()}}){Text("Refresh")}
- rows.filter{when(filter){"History"->it.optBoolean("archived");"Unread"->!it.optBoolean("archived")&&!it.optBoolean("is_read");else->!it.optBoolean("archived")}}.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){if(r.optBoolean("urgent"))Text("URGENT",color=MaterialTheme.colorScheme.error);Text(r.optString("title"),style=MaterialTheme.typography.titleMedium);Text(r.optString("batch")+" • "+r.optString("created_at").take(10));Text(r.optString("body"));Text(if(r.optBoolean("is_read"))"Read" else "Unread");if(!r.optBoolean("is_read"))TextButton(enabled=!busy,onClick={task{call("notice_read",JSONObject().put("p_id",r.getString("id")));refresh()}}){Text("Mark as Read")};if(r.optBoolean("can_archive")&&!r.optBoolean("archived"))TextButton(enabled=!busy,onClick={task{call("notice_archive",JSONObject().put("p_id",r.getString("id")));refresh()}}){Text("Archive")}}}}}
- if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg)
+ fun items(a:JSONArray)=(0 until a.length()).map{a.getJSONObject(it)}
+ suspend fun call(name:String,data:JSONObject=JSONObject()):String{
+  val request=currentApi
+  return withContext(Dispatchers.IO){request("/rest/v1/rpc/$name",data.toString())}
+ }
+ suspend fun refresh(loadBatches:Boolean=false){
+  try{rows=items(JSONArray(call("notice_list")));loaded=true;stale=false
+   if(staff&&loadBatches)batches=items(JSONArray(call("attendance_batches")))
+  }catch(e:CancellationException){throw e}catch(e:Exception){stale=true;throw e}
+ }
+ fun task(action:suspend ()->Unit){
+  if(busy)return
+  busy=true;msg=""
+  scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){msg="Operation failed. Refresh before retrying any changes."}finally{busy=false}}
+ }
+ LaunchedEffect(role,demo,foreground){
+  if(!demo&&foreground){
+   while(isActive){
+    if(!busy){
+     busy=true
+     try{refresh(!loaded||batches.isEmpty())}catch(e:CancellationException){throw e}catch(e:Exception){stale=true}finally{busy=false}
+    }
+    delay(60000L)
+   }
+  }
+ }
+ Text("Notice Board",style=MaterialTheme.typography.headlineSmall)
+ if(demo){Text("Demo Mode • Sample Notice");Card{Column(Modifier.padding(12.dp)){Text("Monthly Examination",style=MaterialTheme.typography.titleMedium);Text("Please check the examination schedule.")}};return}
+ val active=rows.filter{!it.optBoolean("archived")}
+ Card(Modifier.fillMaxWidth()){
+  Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+   Text("Notice Overview",style=MaterialTheme.typography.titleMedium)
+   Text("Active: ${active.size}  •  Unread: ${active.count{!it.optBoolean("is_read")}}")
+   Text("Urgent: ${active.count{it.optBoolean("urgent")}}  •  History: ${rows.size-active.size}")
+   Text("Counts reflect loaded notices",style=MaterialTheme.typography.labelSmall)
+  }
+ }
+ if(staff){
+  OutlinedButton(enabled=!busy,onClick={composing=!composing}){Text(if(composing)"Hide Composer" else "Create Notice")}
+  if(composing){
+   Box{OutlinedButton(enabled=!busy,onClick={menu=true}){Text(batches.firstOrNull{it.optString("id")==batch}?.optString("name")?:if(role=="admin")"All Academy" else "Select Batch")};DropdownMenu(menu,{menu=false}){if(role=="admin")DropdownMenuItem(text={Text("All Academy")},onClick={batch="";menu=false});batches.forEach{b->DropdownMenuItem(text={Text(b.optString("name"))},onClick={batch=b.getString("id");menu=false})}}}
+   OutlinedTextField(title,{if(it.length<=200)title=it},label={Text("Notice Title")},modifier=Modifier.fillMaxWidth(),enabled=!busy,supportingText={Text("${title.length}/200")})
+   OutlinedTextField(body,{if(it.length<=10000)body=it},label={Text("Message")},modifier=Modifier.fillMaxWidth(),enabled=!busy,minLines=3,supportingText={Text("${body.length}/10000")})
+   Row{Checkbox(urgent,{urgent=it},enabled=!busy);Text("Urgent Notice",modifier=Modifier.padding(top=12.dp))}
+   Button(enabled=!busy&&title.isNotBlank()&&body.isNotBlank()&&(role=="admin"||batch.isNotBlank()),onClick={confirmPublish=true}){Text("Publish Notice")}
+  }
+ }
+ if(confirmPublish){AlertDialog(onDismissRequest={confirmPublish=false},title={Text("Publish Notice?")},text={Text("Send this ${if(urgent)"urgent " else ""}notice to ${batches.firstOrNull{it.optString("id")==batch}?.optString("name")?:"All Academy"}?")},confirmButton={TextButton(enabled=!busy,onClick={confirmPublish=false;task{call("notice_create",JSONObject().put("p_batch",if(batch.isBlank())JSONObject.NULL else batch).put("p_title",title.trim()).put("p_body",body.trim()).put("p_urgent",urgent));title="";body="";urgent=false;composing=false;refresh();msg="Published"}}){Text("Publish")}},dismissButton={TextButton(onClick={confirmPublish=false}){Text("Cancel")}})}
+ archiveId?.let{id->AlertDialog(onDismissRequest={archiveId=null},title={Text("Archive Notice?")},text={Text("This notice will be removed from the active board.")},confirmButton={TextButton(enabled=!busy,onClick={archiveId=null;task{call("notice_archive",JSONObject().put("p_id",id));refresh();msg="Archived"}}){Text("Archive")}},dismissButton={TextButton(onClick={archiveId=null}){Text("Cancel")}})}
+ OutlinedTextField(search,{search=it},label={Text("Search Title, Message or Batch")},singleLine=true,modifier=Modifier.fillMaxWidth())
+ Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("All","Unread","Urgent","Read","History").forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}
+ Row{TextButton(enabled=!busy,onClick={task{refresh(true)}}){Text("Refresh")};TextButton(onClick={filter="All";search=""}){Text("Reset Filters")}}
+ if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+ if(stale)Text("Sync Failed. Notices May Be Outdated.",color=MaterialTheme.colorScheme.error)
+ if(msg.isNotBlank())Text(msg)
+ val visible=rows.filter{r->
+  val archived=r.optBoolean("archived")
+  (when(filter){"History"->archived;"Unread"->!archived&&!r.optBoolean("is_read");"Urgent"->!archived&&r.optBoolean("urgent");"Read"->!archived&&r.optBoolean("is_read");else->!archived})&&listOf("title","body","batch").any{r.optString(it).contains(search.trim(),ignoreCase=true)}
+ }.sortedWith(compareByDescending<JSONObject>{it.optBoolean("urgent")}.thenByDescending{runCatching{OffsetDateTime.parse(it.optString("created_at")).toInstant().toEpochMilli()}.getOrDefault(0L)})
+ Text("Showing ${visible.size} Notices",style=MaterialTheme.typography.labelMedium)
+ if(loaded&&visible.isEmpty()&&!busy)Text("No Notices Match These Filters")
+ visible.forEach{r->key(r.getString("id")){
+  val isUrgent=r.optBoolean("urgent");val read=r.optBoolean("is_read")
+  val date=runCatching{OffsetDateTime.parse(r.optString("created_at")).atZoneSameInstant(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a",Locale.ENGLISH))+" IST"}.getOrElse{r.optString("created_at").take(10)}
+  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=if(isUrgent)MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)){
+   Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Text(listOfNotNull(if(isUrgent)"Urgent" else null,if(read)"Read" else "Unread",if(r.optBoolean("archived"))"Archived" else null).joinToString(" • "),style=MaterialTheme.typography.labelMedium)
+    Text(r.optString("title"),style=MaterialTheme.typography.titleLarge)
+    Text(r.optString("batch")+" • "+date,style=MaterialTheme.typography.bodySmall)
+    HorizontalDivider();Text(r.optString("body"))
+    if(!read)TextButton(enabled=!busy,onClick={task{call("notice_read",JSONObject().put("p_id",r.getString("id")));refresh()}}){Text("Mark as Read")}
+    if(r.optBoolean("can_archive")&&!r.optBoolean("archived"))TextButton(enabled=!busy,onClick={archiveId=r.getString("id")}){Text("Archive")}
+   }
+  }
+ }}
 }

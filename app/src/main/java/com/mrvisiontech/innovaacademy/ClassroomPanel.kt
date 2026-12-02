@@ -3,6 +3,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import java.time.ZoneId
 import kotlinx.coroutines.*
 import org.json.*
 import java.time.LocalDate
@@ -10,7 +12,10 @@ import java.time.LocalDate
 @Composable fun ClassroomPanel(kind:String,role:String,demo:Boolean,close:()->Unit,api:(String,String?)->String){
  val scope=rememberCoroutineScope(); val staff=role in listOf("admin","teacher")
  var busy by remember{mutableStateOf(false)}; var msg by remember{mutableStateOf("")}; var rows by remember{mutableStateOf(emptyList<JSONObject>())}; var options by remember{mutableStateOf(JSONObject())}
- var batch by remember{mutableStateOf("")}; var subject by remember{mutableStateOf("")}; var title by remember{mutableStateOf("")}; var body by remember{mutableStateOf("")}; var deadline by remember{mutableStateOf(LocalDate.now().plusDays(7).toString())}
+ var batch by remember{mutableStateOf("")}; var subject by remember{mutableStateOf("")}; var title by remember{mutableStateOf("")}; var body by remember{mutableStateOf("")}; var deadline by remember{mutableStateOf(LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(7).toString())}
+ var search by remember{mutableStateOf("")}; var filter by remember{mutableStateOf("All")}
+ val today=LocalDate.now(ZoneId.of("Asia/Kolkata"))
+ fun due(r:JSONObject)=runCatching{LocalDate.parse(r.optString("deadline"))}.getOrNull()
  fun items(a:JSONArray?)=if(a==null) emptyList() else (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(name:String,data:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$name",data.toString())}
  suspend fun refresh(){rows=items(JSONArray(call("classroom_list",JSONObject().put("p_kind",kind))));if(staff)options=JSONObject(call("classroom_options"))}
@@ -23,12 +28,27 @@ import java.time.LocalDate
  ClassroomChoice("Subject",items(options.optJSONArray("subjects")),subject,!busy){subject=it}
  OutlinedTextField(title,{title=it},label={Text("Title")},modifier=Modifier.fillMaxWidth())
  OutlinedTextField(body,{body=it},label={Text("Instructions / Notes")},modifier=Modifier.fillMaxWidth())
- if(kind=="Homework")OutlinedTextField(deadline,{deadline=it},label={Text("Deadline (YYYY-MM-DD)")})
- Button(enabled=!busy&&batch.isNotBlank()&&subject.isNotBlank()&&title.isNotBlank()&&body.isNotBlank()&&(kind!="Homework"||runCatching{LocalDate.parse(deadline)}.isSuccess),onClick={task{call("classroom_create",JSONObject().put("p_batch",batch).put("p_subject",subject).put("p_kind",kind).put("p_title",title.trim()).put("p_body",body.trim()).put("p_deadline",if(kind=="Homework")deadline else JSONObject.NULL));title="";body="";refresh();msg="Published"}}){Text("Publish")}
+ if(kind=="Homework"){
+ OutlinedTextField(deadline,{deadline=it},label={Text("Deadline (YYYY-MM-DD)")},isError=runCatching{LocalDate.parse(deadline)>=today}.getOrDefault(false).not())
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){TextButton(onClick={deadline=today.toString()}){Text("Today")};TextButton(onClick={deadline=today.plusDays(7).toString()}){Text("Next Week")}}
+ }
+ Button(enabled=!busy&&batch.isNotBlank()&&subject.isNotBlank()&&title.isNotBlank()&&body.isNotBlank()&&(kind!="Homework"||runCatching{LocalDate.parse(deadline)>=today}.getOrDefault(false)),onClick={task{call("classroom_create",JSONObject().put("p_batch",batch).put("p_subject",subject).put("p_kind",kind).put("p_title",title.trim()).put("p_body",body.trim()).put("p_deadline",if(kind=="Homework")deadline else JSONObject.NULL));title="";body="";refresh();msg="Published"}}){Text("Publish")}
  }
  TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}
- rows.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column{Text(r.optString("title"),style=MaterialTheme.typography.titleMedium);Text("${r.optString("batch")} • ${r.optString("subject")}");Text(r.optString("body"));if(kind=="Homework"){
- Text("Due: ${r.optString("deadline")}")
+ if(!demo){
+ if(kind=="Homework"){
+ val overdue=rows.count{due(it)?.isBefore(today)==true}
+ Text("Assignments: ${rows.size}  •  Past Deadline: $overdue",style=MaterialTheme.typography.titleMedium)
+ }
+ OutlinedTextField(search,{search=it},label={Text("Search Title, Batch or Subject")},singleLine=true,modifier=Modifier.fillMaxWidth())
+ if(kind=="Homework")Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("All","Upcoming","Past Due").forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}
+ }
+ val visible=rows.filter{r->listOf("title","batch","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)} && (kind!="Homework" || when(filter){"Upcoming"->due(r)?.let{!it.isBefore(today)}==true;"Past Due"->due(r)?.isBefore(today)==true;else->true})}.let{list->if(kind=="Homework")list.sortedBy{due(it)?:LocalDate.MAX}else list}
+ if(!busy&&!demo&&visible.isEmpty())Text("No matching records")
+ visible.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(r.optString("title"),style=MaterialTheme.typography.titleMedium);Text("${r.optString("batch")} • ${r.optString("subject")}");Text(r.optString("body"));if(kind=="Homework"){
+ Text("Due: ${r.optString("deadline")}",color=if(due(r)?.isBefore(today)==true)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+ val submissions=items(r.optJSONArray("submissions")); val completed=submissions.count{!it.isNull("answer")}
+ if(submissions.isNotEmpty())Text("Submitted: $completed / ${submissions.size}")
  items(r.optJSONArray("submissions")).forEach{s->key(s.getString("student_id")){
  val submitted=!s.isNull("answer");Text("${s.optString("name")}: ${if(submitted) "Submitted" else "Pending"}");if(submitted)Text(s.optString("answer"));if(!s.isNull("feedback"))Text("Feedback: ${s.optString("feedback")}")
  if(role=="student"){var answer by remember{mutableStateOf(if(submitted)s.optString("answer") else "")};OutlinedTextField(answer,{answer=it},label={Text("Your answer")});Button(enabled=!busy&&answer.isNotBlank(),onClick={task{call("classroom_submit",JSONObject().put("p_post",r.getString("id")).put("p_answer",answer.trim()));refresh();msg="Submitted"}}){Text("Submit answer")}}

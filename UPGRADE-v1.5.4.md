@@ -1,0 +1,1 @@
+Homework and Study Materials: search, homework deadline filters and sorting, submission counts, deadline shortcuts and validation, padded cards. Existing RPCs and schema unchanged. Counts are based on returned rows. No APK build performed.

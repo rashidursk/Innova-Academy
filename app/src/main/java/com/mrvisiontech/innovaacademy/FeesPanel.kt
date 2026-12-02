@@ -3,21 +3,66 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.json.*
 import java.time.YearMonth
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.Instant
 import java.util.UUID
 import java.math.BigDecimal
 
 @Composable fun FeesPanel(admin:Boolean,demo:Boolean,close:()->Unit,api:(String,String?)->String){
  val scope=rememberCoroutineScope(); var busy by remember{mutableStateOf(false)}; var msg by remember{mutableStateOf("")}; var students by remember{mutableStateOf(emptyList<JSONObject>())}; var rows by remember{mutableStateOf(emptyList<JSONObject>())}; var student by remember{mutableStateOf("")}; var period by remember{mutableStateOf(YearMonth.now().toString())}; var kind by remember{mutableStateOf("Monthly")}; var amount by remember{mutableStateOf("")}; var discount by remember{mutableStateOf("0")}; var charge by remember{mutableStateOf("")}; var payment by remember{mutableStateOf("")}; var method by remember{mutableStateOf("Cash")}; var paymentId by remember{mutableStateOf(UUID.randomUUID().toString())}; var pending by remember{mutableStateOf<JSONObject?>(null)}
+ var search by remember{mutableStateOf("")}; var monthFilter by remember{mutableStateOf("")}; var statusFilter by remember{mutableStateOf("All")}; var kindFilter by remember{mutableStateOf("All")}; var confirmPayment by remember{mutableStateOf<JSONObject?>(null)}
+ var historyMode by remember{mutableStateOf(false)}; var historyMonth by remember{mutableStateOf("")}; var historyMethod by remember{mutableStateOf("All")}; var receiptSearch by remember{mutableStateOf("")}; var sortDue by remember{mutableStateOf(false)}; var dueOnly by remember{mutableStateOf(false)}
+ fun paymentInstant(p:JSONObject)=runCatching{OffsetDateTime.parse(p.optString("date")).toInstant()}.getOrNull()
+ fun paymentMonth(p:JSONObject)=paymentInstant(p)?.atZone(ZoneId.of("Asia/Kolkata"))?.let{YearMonth.from(it).toString()}
+ fun money(r:JSONObject,k:String)=r.optString(k,"0").toBigDecimalOrNull()?:BigDecimal.ZERO
+ fun status(r:JSONObject)=when{money(r,"due")<=BigDecimal.ZERO->"Paid";money(r,"paid")>BigDecimal.ZERO->"Partial";else->"Unpaid"}
  fun items(a:JSONArray)= (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(n:String,d:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$n",d.toString())}
  suspend fun refresh(){rows=items(JSONArray(call("fee_list")));if(admin)students=items(JSONArray(call("fee_students")))}
- fun task(action:suspend ()->Unit){busy=true;msg="";scope.launch{try{action()}catch(e:Exception){msg="Operation failed. Check connection, permissions and values. For an uncertain payment, retry the same request."}finally{busy=false}}}
+ fun task(action:suspend ()->Unit){if(busy)return;busy=true;msg="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){msg="Operation failed. Check connection, permissions and values. For an uncertain payment, retry the same request."}finally{busy=false}}}
  LaunchedEffect(Unit){if(!demo)task{refresh()}}
  HorizontalDivider();Text("Fees & Payments",style=MaterialTheme.typography.headlineSmall)
  if(demo)Text("Demo mode: cloud fees disabled")
+ val validMonth=monthFilter.isBlank()||runCatching{YearMonth.parse(monthFilter.trim())}.isSuccess
+ val scoped=rows.filter{r->(monthFilter.isBlank()||r.optString("period").take(7)==monthFilter.trim())&&(kindFilter=="All"||r.optString("kind")==kindFilter)&&r.optString("name").contains(search.trim(),true)}
+ val filtered=scoped.filter{(statusFilter=="All"||status(it)==statusFilter)&&(!dueOnly||money(it,"due")>BigDecimal.ZERO)}
+ val visible=if(sortDue)filtered.sortedByDescending{money(it,"due")} else filtered
+ val history=rows.flatMap{r->items(r.optJSONArray("payments")?:JSONArray()).map{p->r to p}}.filter{(r,p)->(historyMonth.isBlank()||paymentMonth(p)==historyMonth.trim())&&(historyMethod=="All"||p.optString("method")==historyMethod)&& (r.optString("name").contains(receiptSearch.trim(),true)||p.optString("receipt").contains(receiptSearch.trim(),true))}.sortedByDescending{paymentInstant(it.second)?:Instant.MIN}
+ Row{TextButton(onClick={historyMode=false}){Text(if(!historyMode)"• Fee Ledger" else "Fee Ledger")};TextButton(enabled=pending==null&&charge.isEmpty()&&!busy,onClick={historyMode=true}){Text(if(historyMode)"• Payment History" else "Payment History")}}
+ if(historyMode){
+ Text("Payment History",style=MaterialTheme.typography.titleMedium)
+ OutlinedTextField(receiptSearch,{receiptSearch=it},label={Text("Student or Receipt Number")},singleLine=true,modifier=Modifier.fillMaxWidth())
+ OutlinedTextField(historyMonth,{historyMonth=it},label={Text("Payment Month (YYYY-MM, IST)")},singleLine=true,isError=historyMonth.isNotBlank()&&runCatching{YearMonth.parse(historyMonth.trim())}.isFailure,modifier=Modifier.fillMaxWidth())
+ Row{TextButton(onClick={historyMonth=YearMonth.now(ZoneId.of("Asia/Kolkata")).toString()}){Text("This Month")};TextButton(onClick={historyMonth=YearMonth.now(ZoneId.of("Asia/Kolkata")).minusMonths(1).toString()}){Text("Last Month")}}
+ FeeChoice("Payment Method",listOf("All","Cash","UPI","Bank").map{it to it},historyMethod,!busy){historyMethod=it}
+ TextButton(onClick={historyMonth="";historyMethod="All";receiptSearch=""}){Text("Reset History Filters")}
+ Text("${history.size} payments • Received ₹${history.fold(BigDecimal.ZERO){a,p->a+money(p.second,"amount")}}")
+ Text("By payment date; loaded records only",style=MaterialTheme.typography.bodySmall)
+ if(history.isEmpty()&&!busy&&!demo)Text("No matching payments")
+ history.forEach{(r,p)->key(p.optString("receipt")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(r.optString("name"),style=MaterialTheme.typography.titleMedium);Text("Fee Month: ${r.optString("period")}");Text("${p.optString("receipt")} • ₹${p.optString("amount")}");Text("${p.optString("method")} • ${p.optString("date")}");ReceiptExport(r,p)}}}}
+ }else{
+ Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+ Text("Fee Overview",style=MaterialTheme.typography.titleMedium)
+ Text("Charges: ₹${scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"amount")}}")
+ Text("Discount: ₹${scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"discount")}}")
+ Text("Received: ₹${scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"paid")}}")
+ Text("Outstanding: ₹${scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}}")
+ Text("Paid: ${scoped.count{status(it)=="Paid"}}  •  Partial: ${scoped.count{status(it)=="Partial"}}  •  Unpaid: ${scoped.count{status(it)=="Unpaid"}}")
+ Text("Totals by fee month, not payment date; loaded records only",style=MaterialTheme.typography.bodySmall)
+ }}
+ OutlinedTextField(search,{search=it},label={Text("Search Student")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
+ OutlinedTextField(monthFilter,{monthFilter=it},label={Text("Fee Month (YYYY-MM)")},singleLine=true,isError=!validMonth,modifier=Modifier.fillMaxWidth(),enabled=!busy)
+ Row{TextButton(enabled=!busy,onClick={monthFilter=YearMonth.now().toString()}){Text("This Month")};TextButton(enabled=!busy,onClick={monthFilter=YearMonth.now().minusMonths(1).toString()}){Text("Last Month")}}
+ FeeChoice("Fee Type",listOf("All","Monthly","Admission").map{it to it},kindFilter,!busy){kindFilter=it}
+ FeeChoice("Payment Status",listOf("All","Paid","Partial","Unpaid").map{it to it},statusFilter,!busy){statusFilter=it}
+ Row{FilterChip(selected=dueOnly,onClick={dueOnly=!dueOnly},label={Text("Due Only")});Spacer(Modifier.width(8.dp));FilterChip(selected=sortDue,onClick={sortDue=!sortDue},label={Text("Highest Due")})}
+ TextButton(enabled=!busy,onClick={search="";monthFilter="";statusFilter="All";kindFilter="All";dueOnly=false;sortDue=false}){Text("Reset Filters")}
+
  if(admin&&!demo){
  Text("Create Fee Charge")
  FeeChoice("Student",students.map{it.getString("id") to it.getString("name")},student,!busy){student=it;amount=students.first{r->r.getString("id")==it}.optString("monthly_fee")}
@@ -27,14 +72,27 @@ import java.math.BigDecimal
  OutlinedTextField(discount,{discount=it},label={Text("Discount / Scholarship")},enabled=!busy)
  Button(enabled=!busy&&student.isNotBlank()&&runCatching{YearMonth.parse(period);val a=BigDecimal(amount);val d=BigDecimal(discount);a>BigDecimal.ZERO&&d>=BigDecimal.ZERO&&d<=a&&a.scale()<=2&&d.scale()<=2}.getOrDefault(false),onClick={task{call("fee_create",JSONObject().put("p_student",student).put("p_period",YearMonth.parse(period).atDay(1).toString()).put("p_kind",kind).put("p_amount",amount).put("p_discount",discount));refresh();msg="Charge saved"}}){Text("Create Charge")}
  if(charge.isNotEmpty()||pending!=null){Text("Record Payment")
+ val selectedCharge=rows.firstOrNull{it.optString("id")==charge}
+ val due=selectedCharge?.let{money(it,"due")}?:BigDecimal.ZERO
+ Text("${selectedCharge?.optString("name").orEmpty()} • Outstanding ₹$due")
+ val validPayment=runCatching{val p=BigDecimal(payment);p>BigDecimal.ZERO&&p<=due&&p.scale()<=2}.getOrDefault(false)
+ if(pending==null&&!validPayment)Text("Enter a positive amount no greater than the outstanding balance",color=MaterialTheme.colorScheme.error)
+ TextButton(enabled=!busy&&pending==null,onClick={payment=due.toPlainString()}){Text("Pay Full Balance")}
+ TextButton(enabled=!busy&&pending==null,onClick={charge="";payment=""}){Text("Cancel Collection")}
+
  OutlinedTextField(payment,{payment=it},label={Text("Payment Amount (INR)")},enabled=!busy&&pending==null)
  FeeChoice("Method",listOf("Cash","UPI","Bank").map{it to it},method,!busy&&pending==null){method=it}
- Button(enabled=!busy&&(pending!=null||runCatching{BigDecimal(payment)>BigDecimal.ZERO&&BigDecimal(payment).scale()<=2}.getOrDefault(false)),onClick={val data=pending?:JSONObject().put("p_id",paymentId).put("p_charge",charge).put("p_amount",payment).put("p_method",method);pending=data;task{call("fee_pay",data);pending=null;paymentId=UUID.randomUUID().toString();charge="";payment="";refresh();msg="Payment recorded"}}){Text(if(pending==null)"Record Payment" else "Retry same payment")}
+ Button(enabled=!busy&&(pending!=null||validPayment),onClick={confirmPayment=pending?:JSONObject().put("p_id",paymentId).put("p_charge",charge).put("p_amount",payment).put("p_method",method)}){Text(if(pending==null)"Review Payment" else "Retry Same Payment")}
+ if(pending!=null)Text("Payment result uncertain. Retry the same request before leaving this screen.",color=MaterialTheme.colorScheme.error)
+ confirmPayment?.let{data->AlertDialog(onDismissRequest={confirmPayment=null},title={Text("Confirm Payment")},text={Text("Collect ₹${data.optString("p_amount")} via ${data.optString("p_method")}?")},confirmButton={TextButton(onClick={confirmPayment=null;pending=data;task{call("fee_pay",data);pending=null;paymentId=UUID.randomUUID().toString();charge="";payment="";try{refresh();msg="Payment recorded"}catch(e:CancellationException){throw e}catch(e:Exception){msg="Payment recorded. Refresh to see the updated balance."}}}){Text("Confirm")}},dismissButton={TextButton(onClick={confirmPayment=null}){Text("Cancel")}})}
  }
+ }
+
+ Text("Showing ${visible.size} of ${rows.size} loaded charges")
+ if(visible.isEmpty()&&!busy&&!demo)Text("No matching fee charges")
+ visible.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(status(r),style=MaterialTheme.typography.labelLarge);Text("${r.optString("name")} • ${r.optString("period")} • ${r.optString("kind")}");Text("Fee ₹${r.optString("amount")} | Discount ₹${r.optString("discount")}");Text("Paid ₹${r.optString("paid")} | Due ₹${r.optString("due")}");if(admin&&money(r,"due")>BigDecimal.ZERO)TextButton(enabled=!busy&&pending==null,onClick={charge=r.getString("id");payment=r.optString("due")}){Text("Collect payment")};items(r.optJSONArray("payments")?:JSONArray()).forEach{p->Text("${p.optString("receipt")}\n₹${p.optString("amount")} • ${p.optString("method")} • ${p.optString("date")}");key(p.optString("receipt")){ReceiptExport(r,p)}}}}}
  }
  TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}
- val totalDue=rows.fold(BigDecimal.ZERO){a,r->a+BigDecimal(r.optString("due","0"))};Text("Total outstanding: ₹$totalDue")
- rows.forEach{r->Card(Modifier.fillMaxWidth()){Column{Text("${r.optString("name")} • ${r.optString("period")} • ${r.optString("kind")}");Text("Fee ₹${r.optString("amount")} | Discount ₹${r.optString("discount")}");Text("Paid ₹${r.optString("paid")} | Due ₹${r.optString("due")}");if(admin&&BigDecimal(r.optString("due","0"))>BigDecimal.ZERO)TextButton(enabled=!busy&&pending==null,onClick={charge=r.getString("id");payment=r.optString("due")}){Text("Collect payment")};items(r.optJSONArray("payments")?:JSONArray()).forEach{p->Text("${p.optString("receipt")}\n₹${p.optString("amount")} • ${p.optString("method")} • ${p.optString("date")}");key(p.optString("receipt")){ReceiptExport(r,p)}}}}}
- if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg);OutlinedButton(enabled=!busy,onClick=close){Text("Close")}
+ if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg);OutlinedButton(enabled=!busy&&pending==null,onClick=close){Text("Close")}
 }
 @Composable private fun FeeChoice(label:String,items:List<Pair<String,String>>,selected:String,enabled:Boolean,choose:(String)->Unit){var open by remember{mutableStateOf(false)};Box{OutlinedButton(enabled=enabled,onClick={open=true}){Text("$label: ${items.firstOrNull{it.first==selected}?.second?:"Select"}")};DropdownMenu(open,{open=false}){items.forEach{item->DropdownMenuItem(text={Text(item.second)},onClick={choose(item.first);open=false})}}}}
