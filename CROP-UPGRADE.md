@@ -1,8 +1,0 @@
-# v4.0.2 — Document & Book Crop
-
-- Replaces the previous threshold/flood-fill detector with OpenCV 4.10.0: multi-threshold contours plus printed-text morphology and independent side search.
-- Closed quadrilateral candidates and text-guided candidates are scored separately. Weak proposals may be used for manual corner adjustment only. If no candidate meets the automatic threshold the original remains available.
-- Smart crop opens the unenhanced page (when available); new pages are cropped before enhancement. Auto crop defaults to enabled for new settings only; existing explicit preferences remain unchanged. No database or application ID changes.
-- The existing camera outline and auto-capture use the replacement detector. All detection is offline; temporary native Mats are released. OpenCV adds native library size. The build selects one libc++_shared.so if dependencies contain duplicates; device compatibility with OCR must be tested.
-- Validation: a Python OpenCV prototype of the text-guided path on the supplied screenshot's preview (not original camera photo) gave approximate corners (81,179), (448,173), (464,510), (83,512) in the 551x737 preview. Kotlin detector compiled against local API stand-ins; actual Android SDK/Gradle and APK/device testing were unavailable.
-- Device checklist: update without uninstall, enable Auto crop new pages, capture book on mixed background, test single page / card / receipt / plain and low-contrast background, confirm Smart crop proposal and manual handles, test OCR and PDF export, check app lock and existing files. If native loading fails, manual crop still works.
