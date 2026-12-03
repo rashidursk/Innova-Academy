@@ -1,0 +1,1 @@
+Apply INNOVA-v2.0.2-combined-migration.sql after v1.9.0 before using scored MCQ. Default penalty zero; scores floored at zero. Grade display A+ 90, A 80, B 60, C 40, D below. Build and live SQL not tested.

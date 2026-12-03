@@ -1,0 +1,1 @@
+Routine: Kolkata clock updates every 30 seconds while panel is composed; next class today, time-based status (not actual attendance), subject accents, teacher-name filter, filtered PDF save/share. No SQL change. Build and device testing pending.

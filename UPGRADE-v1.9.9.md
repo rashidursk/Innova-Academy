@@ -1,0 +1,1 @@
+Homework attachments: apply combined migration before use. Separate assignment and student paths, private bucket, 10 MB PDF/JPEG/PNG. Upload after publishing homework; student attachments are separate from text submission. Save through Android document picker. No camera, in-app preview or delete yet. Build and live role tests required.

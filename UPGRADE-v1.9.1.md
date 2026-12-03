@@ -1,0 +1,1 @@
+UI refinement: fixed header, compact cards, categorized modules, profile first, single theme selector, collapsible quick action selection, aligned refresh headings, two decimal fee display. No SQL changes. Build/device tests pending.

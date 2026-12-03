@@ -1,0 +1,1 @@
+Homework UI: submission counts, pending/completed/reviewed filters, missed deadline status, deadline-aware answer editor, input limits and resubmission feedback warning. Counts reflect loaded assignments only. No SQL changes. Attachments and marks deferred. Build/device testing pending.

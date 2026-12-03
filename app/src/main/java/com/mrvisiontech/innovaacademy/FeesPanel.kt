@@ -18,6 +18,9 @@ import java.math.BigDecimal
  var search by remember{mutableStateOf("")}; var monthFilter by remember{mutableStateOf("")}; var statusFilter by remember{mutableStateOf("All")}; var kindFilter by remember{mutableStateOf("All")}; var confirmPayment by remember{mutableStateOf<JSONObject?>(null)}
  var historyMode by remember{mutableStateOf(false)}; var historyMonth by remember{mutableStateOf("")}; var historyMethod by remember{mutableStateOf("All")}; var receiptSearch by remember{mutableStateOf("")}; var sortDue by remember{mutableStateOf(false)}; var dueOnly by remember{mutableStateOf(false)}
  var historySort by remember{mutableStateOf("Newest First")}
+ val context=androidx.compose.ui.platform.LocalContext.current
+ var pastDueOnly by remember{mutableStateOf(false)}
+ fun pastDue(r:JSONObject)=money(r,"due")>BigDecimal.ZERO && runCatching{YearMonth.parse(r.optString("period").take(7))<YearMonth.now(ZoneId.of("Asia/Kolkata"))}.getOrDefault(false)
  var analytics by remember{mutableStateOf(false)}
  fun paymentInstant(p:JSONObject)=runCatching{OffsetDateTime.parse(p.optString("date")).toInstant()}.getOrNull()
  fun paymentMonth(p:JSONObject)=paymentInstant(p)?.atZone(ZoneId.of("Asia/Kolkata"))?.let{YearMonth.from(it).toString()}
@@ -32,7 +35,7 @@ import java.math.BigDecimal
  if(demo)Text("Demo mode: cloud fees disabled")
  val validMonth=monthFilter.isBlank()||runCatching{YearMonth.parse(monthFilter.trim())}.isSuccess
  val scoped=rows.filter{r->(monthFilter.isBlank()||r.optString("period").take(7)==monthFilter.trim())&&(kindFilter=="All"||r.optString("kind")==kindFilter)&&r.optString("name").contains(search.trim(),true)}
- val filtered=scoped.filter{(statusFilter=="All"||status(it)==statusFilter)&&(!dueOnly||money(it,"due")>BigDecimal.ZERO)}
+ val filtered=scoped.filter{(statusFilter=="All"||status(it)==statusFilter)&&(!dueOnly||money(it,"due")>BigDecimal.ZERO)&&(!pastDueOnly||pastDue(it))}
  val visible=if(sortDue)filtered.sortedByDescending{money(it,"due")} else filtered
  val historyMatches=rows.flatMap{r->items(r.optJSONArray("payments")?:JSONArray()).map{p->r to p}}.filter{(r,p)->(historyMonth.isBlank()||paymentMonth(p)==historyMonth.trim())&&(historyMethod=="All"||p.optString("method")==historyMethod)&& (r.optString("name").contains(receiptSearch.trim(),true)||p.optString("receipt").contains(receiptSearch.trim(),true))}.let{it}
  val history=when(historySort){"Oldest First"->historyMatches.sortedBy{paymentInstant(it.second)?:Instant.MIN};"Highest Amount"->historyMatches.sortedByDescending{money(it.second,"amount")};"Student Name"->historyMatches.sortedBy{it.first.optString("name").lowercase()};else->historyMatches.sortedByDescending{paymentInstant(it.second)?:Instant.MIN}}
@@ -70,12 +73,14 @@ import java.math.BigDecimal
  TextButton(onClick={historyMonth="";historyMethod="All";receiptSearch="";historySort="Newest First"}){Text("Reset History Filters")}
  Text("${history.size} payments • Received ₹${history.fold(BigDecimal.ZERO){a,p->a+money(p.second,"amount")}}")
  Text("By payment date; loaded records only",style=MaterialTheme.typography.bodySmall)
+ if(!demo) FinancialPdfExport("Payment History", listOf("Payment Month: ${historyMonth.ifBlank{"All"}} • Method: $historyMethod", "Search: ${receiptSearch.ifBlank{"All"}}", "Received: INR ${history.fold(BigDecimal.ZERO){a,p->a+money(p.second,"amount")}}") + history.groupBy{it.second.optString("method")}.map{(m,ps)->"$m: INR ${ps.fold(BigDecimal.ZERO){a,p->a+money(p.second,"amount")}}"}, history.map{(r,p)->listOf(r.optString("name"),p.optString("receipt"),p.optString("date"),p.optString("method"),"INR ${money(p,"amount")}").joinToString(" | ")},busy)
  if(history.isEmpty()&&!busy&&!demo)Text("No matching payments")
  history.forEach{(r,p)->key(p.optString("receipt")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){ModuleRecord(r.optString("name"),p.optString("receipt"),FeeAccent);ModuleTag(p.optString("method"),AttendanceAccent);Text("Fee Month: ${r.optString("period")}");Text("${p.optString("receipt")} • ₹${p.optString("amount")}");Text("${p.optString("method")} • ${p.optString("date")}");ReceiptExport(r,p)}}}}
  }else{
  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
  Text("Fee Overview",style=MaterialTheme.typography.titleMedium)
  ModuleMetrics(listOf(Triple("Charges","₹${scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"amount")}}",StudentAccent),Triple("Discount","₹${scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"discount")}}",TeacherAccent),Triple("Received","₹${scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"paid")}}",AttendanceAccent),Triple("Outstanding","₹${scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}}",FeeAccent)))
+ Text("Previous Month Dues: ₹${scoped.filter{pastDue(it)}.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}}")
  Text("Paid: ${scoped.count{status(it)=="Paid"}}  •  Partial: ${scoped.count{status(it)=="Partial"}}  •  Unpaid: ${scoped.count{status(it)=="Unpaid"}}")
  Text("Totals by fee month, not payment date; loaded records only",style=MaterialTheme.typography.bodySmall)
  }}
@@ -85,7 +90,8 @@ import java.math.BigDecimal
  FeeChoice("Fee Type",listOf("All","Monthly","Admission").map{it to it},kindFilter,!busy){kindFilter=it}
  FeeChoice("Payment Status",listOf("All","Paid","Partial","Unpaid").map{it to it},statusFilter,!busy){statusFilter=it}
  Row{FilterChip(selected=dueOnly,onClick={dueOnly=!dueOnly},label={Text("Due Only")});Spacer(Modifier.width(8.dp));FilterChip(selected=sortDue,onClick={sortDue=!sortDue},label={Text("Highest Due")})}
- TextButton(enabled=!busy,onClick={search="";monthFilter="";statusFilter="All";kindFilter="All";dueOnly=false;sortDue=false}){Text("Reset Filters")}
+ FilterChip(selected=pastDueOnly,onClick={pastDueOnly=!pastDueOnly},label={Text("Previous Month Dues")})
+ TextButton(enabled=!busy,onClick={search="";monthFilter="";statusFilter="All";kindFilter="All";dueOnly=false;sortDue=false;pastDueOnly=false}){Text("Reset Filters")}
 
  if(admin&&!demo){
  ModuleSection("Create Fee Charge","Select a student and enter the fee details")
@@ -113,8 +119,9 @@ import java.math.BigDecimal
  }
 
  Text("Showing ${visible.size} of ${rows.size} loaded charges")
+ if(!demo) FinancialPdfExport("Fee Ledger",listOf("Fee Month: ${monthFilter.ifBlank{"All"}} • Type: $kindFilter • Status: $statusFilter","Search: ${search.ifBlank{"All"}} • Due Only: $dueOnly • Previous Dues: $pastDueOnly","Charges: INR ${visible.fold(BigDecimal.ZERO){a,r->a+money(r,"amount")}}","Discount / Scholarship: INR ${visible.fold(BigDecimal.ZERO){a,r->a+money(r,"discount")}}","Received: INR ${visible.fold(BigDecimal.ZERO){a,r->a+money(r,"paid")}}","Outstanding: INR ${visible.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}}"),visible.map{r->"${r.optString("name")} | ${r.optString("period")} | ${r.optString("kind")} | Fee ${money(r,"amount")} | Discount ${money(r,"discount")} | Paid ${money(r,"paid")} | Due ${money(r,"due")}"},busy)
  if(visible.isEmpty()&&!busy&&!demo)Text("No matching fee charges")
- visible.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(status(r),style=MaterialTheme.typography.labelLarge);Text("${r.optString("name")} • ${r.optString("period")} • ${r.optString("kind")}");Text("Fee ₹${r.optString("amount")} | Discount ₹${r.optString("discount")}");Text("Paid ₹${r.optString("paid")} | Due ₹${r.optString("due")}");if(admin&&money(r,"due")>BigDecimal.ZERO)TextButton(enabled=!busy&&pending==null,onClick={charge=r.getString("id");payment=r.optString("due")}){Text("Collect payment")};items(r.optJSONArray("payments")?:JSONArray()).forEach{p->Text("${p.optString("receipt")}\n₹${p.optString("amount")} • ${p.optString("method")} • ${p.optString("date")}");key(p.optString("receipt")){ReceiptExport(r,p)}}}}}
+ visible.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(status(r),style=MaterialTheme.typography.labelLarge);if(pastDue(r))Text("Previous Month Due",color=MaterialTheme.colorScheme.error);Text("${r.optString("name")} • ${r.optString("period")} • ${r.optString("kind")}");Text("Fee ₹${r.optString("amount")} | Discount ₹${r.optString("discount")}");Text("Paid ₹${r.optString("paid")} | Due ₹${r.optString("due")}");if(admin&&money(r,"due")>BigDecimal.ZERO)TextButton(onClick={val clipboard=context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Fee reminder","INNOVA ACADEMY: Fee reminder for ${r.optString("name")}, ${r.optString("period").take(7)}. Outstanding balance: ₹${money(r,"due")}. Please contact the academy for payment."));msg="Reminder copied"}){Text("Copy Fee Reminder")};if(admin&&money(r,"due")>BigDecimal.ZERO)TextButton(enabled=!busy&&pending==null,onClick={charge=r.getString("id");payment=r.optString("due")}){Text("Collect payment")};items(r.optJSONArray("payments")?:JSONArray()).forEach{p->Text("${p.optString("receipt")}\n₹${p.optString("amount")} • ${p.optString("method")} • ${p.optString("date")}");key(p.optString("receipt")){ReceiptExport(r,p)}}}}}
  }
  TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg);OutlinedButton(enabled=!busy&&pending==null,onClick=close){Text("Close")}

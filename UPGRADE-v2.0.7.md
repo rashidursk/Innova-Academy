@@ -1,0 +1,1 @@
+Apply combined migration before using Session Promotion. Admin only. Adds memberships, does not remove old memberships or change class/admission fields. Old active batches remain accessible. Test on backup first.

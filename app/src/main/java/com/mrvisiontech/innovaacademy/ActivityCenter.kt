@@ -37,9 +37,6 @@ private data class ActivityItem(val title:String,val detail:String,val target:St
  val context=LocalContext.current
  val prefs=remember(context){context.getSharedPreferences("activity_notifications",Context.MODE_PRIVATE)}
  var alerts by remember {mutableStateOf(prefs.getBoolean("enabled",false))}
- val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ granted ->
-  alerts=granted; prefs.edit().putBoolean("enabled",granted).apply()
- }
  val learner=role in listOf("student","guardian")
  val currentApi by rememberUpdatedState(api)
  var entries by remember(role,demo){mutableStateOf(emptyList<ActivityItem>())}
@@ -84,8 +81,24 @@ private data class ActivityItem(val title:String,val detail:String,val target:St
   }
  }
  val shown=if(demo) listOf(ActivityItem(tr("অপঠিত বিজ্ঞপ্তি","Unread Notices"),"3 • 1 ${tr("জরুরি","Urgent")}","Notices",Color(0xFFAD235F)),ActivityItem(tr("আসন্ন পরীক্ষা","Upcoming Exams"),"2",when(role){"admin"->"Exams";"teacher"->"Marks Entry";else->"Results"},Color(0xFF925D0A)))+(if(learner)listOf(ActivityItem(tr("অসম্পূর্ণ বাড়ির কাজ","Pending Homework"),"2","Homework",Color(0xFF5145B5)),ActivityItem(tr("বকেয়া ফি","Outstanding Fees"),"₹500","Fees",Color(0xFF9A4C08)))else emptyList()) else entries
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("অ্যাক্টিভিটি সেন্টার","Activity Center"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);if(!demo)TextButton(onClick={refresh++},enabled=!busy){Text(tr("রিফ্রেশ","Refresh"))}}
- if(!demo) {
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(tr("অ্যাক্টিভিটি সেন্টার","Activity Center"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);if(!demo)TextButton(onClick={refresh++},enabled=!busy){Text(tr("রিফ্রেশ","Refresh"))}}
+ if(demo)Text(tr("নমুনা তথ্য","Demo Data"),style=MaterialTheme.typography.labelSmall)
+ if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+ if(errors>0)Text(tr("কিছু তথ্য পাওয়া যায়নি। আবার রিফ্রেশ করুন।","Some sources are unavailable. Refresh to retry."),color=MaterialTheme.colorScheme.error)
+ synced?.let{Text(tr("শেষ চেষ্টা: ","Last Checked: ")+DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)),style=MaterialTheme.typography.labelSmall)}
+ shown.forEach{item->Card(onClick={open(item.target)},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=item.accent.copy(alpha=.12f),contentColor=MaterialTheme.colorScheme.onSurface)){Row(Modifier.padding(12.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){Surface(color=item.accent,shape=MaterialTheme.shapes.small,modifier=Modifier.width(5.dp).height(42.dp)){};Column(Modifier.weight(1f)){Text(item.title,fontWeight=FontWeight.SemiBold);Text(item.detail,style=MaterialTheme.typography.bodyMedium)};Text("›",style=MaterialTheme.typography.titleLarge)}}}
+ Text(tr("লোড হওয়া তথ্যের ভিত্তিতে; পরীক্ষার দৃশ্যমানতা অ্যাকাউন্টের অনুমতি অনুযায়ী।","Based on loaded records; exam visibility follows account permissions."),style=MaterialTheme.typography.labelSmall)
+}
+
+@Composable internal fun NotificationPreferences(bn:Boolean){
+ fun tr(b:String,e:String)=if(bn)b else e
+ val context=LocalContext.current
+ val prefs=remember(context){context.getSharedPreferences("activity_notifications",Context.MODE_PRIVATE)}
+ var alerts by remember {mutableStateOf(prefs.getBoolean("enabled",false))}
+ val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ granted ->
+  alerts=granted; prefs.edit().putBoolean("enabled",granted).apply()
+ }
+ run {
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
    Column(Modifier.weight(1f)){Text(tr("নোটিফিকেশন","Notifications"));Text(tr("ম্যানুয়াল রিফ্রেশের পরে","After Manual Refresh"),style=MaterialTheme.typography.labelSmall)}
    Switch(checked=alerts,onCheckedChange={enabled->
@@ -94,10 +107,4 @@ private data class ActivityItem(val title:String,val detail:String,val target:St
    })
   }
  }
- if(demo)Text(tr("নমুনা তথ্য","Demo Data"),style=MaterialTheme.typography.labelSmall)
- if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
- if(errors>0)Text(tr("কিছু তথ্য পাওয়া যায়নি। আবার রিফ্রেশ করুন।","Some sources are unavailable. Refresh to retry."),color=MaterialTheme.colorScheme.error)
- synced?.let{Text(tr("শেষ চেষ্টা: ","Last Checked: ")+DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)),style=MaterialTheme.typography.labelSmall)}
- shown.forEach{item->Card(onClick={open(item.target)},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=item.accent.copy(alpha=.12f),contentColor=MaterialTheme.colorScheme.onSurface)){Row(Modifier.padding(12.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){Surface(color=item.accent,shape=MaterialTheme.shapes.small,modifier=Modifier.width(5.dp).height(42.dp)){};Column(Modifier.weight(1f)){Text(item.title,fontWeight=FontWeight.SemiBold);Text(item.detail,style=MaterialTheme.typography.bodyMedium)};Text("›",style=MaterialTheme.typography.titleLarge)}}}
- Text(tr("লোড হওয়া তথ্যের ভিত্তিতে; পরীক্ষার দৃশ্যমানতা অ্যাকাউন্টের অনুমতি অনুযায়ী।","Based on loaded records; exam visibility follows account permissions."),style=MaterialTheme.typography.labelSmall)
 }

@@ -1,0 +1,1 @@
+Attendance and absentee PDF exports from filtered history; generic reminder copy. Existing RPC and SQL unchanged. Server limit 1000; no device or compilation testing. Prior v2.0.7 combined migration remains required if not applied.

@@ -1,0 +1,1 @@
+Academic session batch summary, existing session picker, and copy batch settings into a new session. No student links or history are copied. No new SQL. Existing v2.0.4 combined migration remains required if not applied. APK build not tested. Global active session and promotion are not implemented.

@@ -1,0 +1,1 @@
+Digital Library: subject and batch filters, multi-term search, recent/title sorting, reset, 20-item incremental display. Existing RPC returns up to 200 documents. No SQL changes. Build and device testing pending.

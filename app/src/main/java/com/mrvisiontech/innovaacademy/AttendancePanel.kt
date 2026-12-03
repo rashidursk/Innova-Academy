@@ -69,7 +69,10 @@ import java.time.LocalDate
  TextButton(enabled=!busy,onClick={confirm={rows.forEach{marks[it.getString("id")]="Present"}}}){Text("Mark All Present")}
  if(dirty)Text("Unsaved Changes",color=MaterialTheme.colorScheme.primary)
  }
- if(!entry)AttendanceAnalytics(visible)
+ if(!entry){
+ AttendanceAnalytics(visible)
+ AttendanceReportTools(visible,busy||demo)
+ }
  Text("Showing ${visible.size} of ${rows.size}")
  if(visible.isEmpty())Text("No matching records")
  visible.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){

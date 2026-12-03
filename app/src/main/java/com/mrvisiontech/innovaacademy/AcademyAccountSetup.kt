@@ -50,8 +50,8 @@ internal fun InviteAccountPanel(demo:Boolean,api:(String,String?)->String) {
  val scope=rememberCoroutineScope()
  var role by remember { mutableStateOf("student") }; var email by remember { mutableStateOf("") }
  var candidates by remember { mutableStateOf(listOf<AccountCandidate>()) }; var selected by remember { mutableStateOf<AccountCandidate?>(null) }
- var expanded by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }; var status by remember { mutableStateOf("") }; var confirm by remember { mutableStateOf(false) }
- fun load() { candidates=emptyList(); selected=null; status=""; if(demo){candidates=listOf(AccountCandidate("demo","Sample ${role.replaceFirstChar{it.uppercase()}}","DEMO"));return}; val requestedRole=role; busy=true; scope.launch {try{
+ var query by remember { mutableStateOf("") }; var expanded by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }; var status by remember { mutableStateOf("") }; var confirm by remember { mutableStateOf(false) }
+ fun load() { candidates=emptyList(); selected=null; query=""; status=""; if(demo){candidates=listOf(AccountCandidate("demo","Sample ${role.replaceFirstChar{it.uppercase()}}","DEMO"));return}; val requestedRole=role; busy=true; scope.launch {try{
   val result=withContext(Dispatchers.IO){JSONArray(api("/rest/v1/rpc/provision_candidates",JSONObject().put("p_role",requestedRole).toString()))}
   candidates=(0 until result.length()).map{result.getJSONObject(it).let{r->AccountCandidate(r.getString("id"),r.getString("name"),r.getString("code"))}}
  }catch(e:CancellationException){throw e}catch(e:Exception){status="Could Not Load Directory. Check Migration and Session."}finally{busy=false}} }
@@ -59,9 +59,12 @@ internal fun InviteAccountPanel(demo:Boolean,api:(String,String?)->String) {
  ModuleBanner("Create Login Account","Invite students, teachers and guardians",TeacherAccent)
  Text("Select an existing directory record and invite its verified email address. The recipient sets their own password.")
  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("student","teacher","guardian").forEach{r->FilterChip(selected=role==r,onClick={role=r;load()},enabled=!busy,label={Text(r.replaceFirstChar{it.uppercase()})})}}
+ val filtered=remember(candidates,query){candidates.filter{c->query.trim().split(Regex("\\s+")).all{term->("${c.name} ${c.code}").contains(term,ignoreCase=true)}}}
+ Text("Available Records: ${candidates.size} • Matching: ${filtered.size}",style=MaterialTheme.typography.labelMedium)
+ OutlinedTextField(query,{query=it;expanded=false},label={Text("Search Name or Record Code")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth())
  Box(Modifier.fillMaxWidth()){
-  OutlinedButton(enabled=!busy&&candidates.isNotEmpty(),modifier=Modifier.fillMaxWidth(),onClick={expanded=true}){Text(selected?.let{"${it.name} (${it.code})"}?:"Select Directory Record")}
-  DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){candidates.forEach{c->DropdownMenuItem(text={Text("${c.name} (${c.code})")},onClick={selected=c;expanded=false})}}
+  OutlinedButton(enabled=!busy&&filtered.isNotEmpty(),modifier=Modifier.fillMaxWidth(),onClick={expanded=true}){Text(selected?.let{"${it.name} (${it.code})"}?:"Select Directory Record")}
+  DropdownMenu(expanded=expanded,onDismissRequest={expanded=false},modifier=Modifier.heightIn(max=320.dp)){filtered.forEach{c->DropdownMenuItem(text={Text("${c.name} (${c.code})")},onClick={selected=c;expanded=false})}}
  }
  if(!busy&&candidates.isEmpty()) Text("No Active Unlinked Records Found")
  TextButton(enabled=!busy,onClick={load()}){Text("Refresh Directory")}

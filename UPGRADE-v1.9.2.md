@@ -1,0 +1,1 @@
+v1.9.2: Collapsible profile settings, notification preference moved from Activity Center, compact notice summary, distinct module icons. No SQL changes. Android compilation and device testing pending.

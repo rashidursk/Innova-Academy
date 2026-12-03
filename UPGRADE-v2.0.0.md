@@ -1,0 +1,1 @@
+Homework multi-select, camera, retry queue, PDF page and image zoom preview, confirmed deletion. Apply combined migration before build testing. Queue is in memory; retry can duplicate a file if server accepted a request but response was lost. No live security or compilation tests performed.

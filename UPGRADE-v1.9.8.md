@@ -1,0 +1,1 @@
+Run homework_evaluation_migration.sql before using evaluation. Marks 0–100, submission timestamp, feedback. Existing submissions retained. Resubmission clears marks. Attachments deferred. Build and live SQL not tested.

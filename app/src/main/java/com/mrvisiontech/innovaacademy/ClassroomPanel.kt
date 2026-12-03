@@ -14,7 +14,7 @@ import kotlinx.coroutines.*
 import org.json.*
 import java.time.LocalDate
 
-@Composable internal fun ClassroomPanel(kind:String,role:String,demo:Boolean,close:()->Unit,cache:DashboardCache?=null,host:String="",token:String="",api:(String,String?)->String){
+@Composable internal fun ClassroomPanel(kind:String,role:String,demo:Boolean,close:()->Unit,cache:DashboardCache?=null,host:String="",token:String="",publicKey:String="",api:(String,String?)->String){
  val dbKind=if(kind=="Study Materials") "Study materials" else kind
  val accent=if(kind=="Homework") Color(0xFF5145B5) else Color(0xFF007C91)
  val scope=rememberCoroutineScope(); val staff=role in listOf("admin","teacher")
@@ -64,21 +64,30 @@ import java.time.LocalDate
  if(!demo){
  if(kind=="Homework"){
  val overdue=rows.count{due(it)?.isBefore(today)==true}
+ val allSubmissions=rows.flatMap{items(it.optJSONArray("submissions"))}
+ val pending=allSubmissions.count{it.isNull("answer")}
+ val submitted=allSubmissions.count{!it.isNull("answer")}
+ val reviewed=allSubmissions.count{!it.isNull("answer")&&!it.isNull("feedback")}
+ ModuleMetrics(listOf(Triple("Pending",pending.toString(),GuardianAccent),Triple("Submitted",submitted.toString(),McqAccent),Triple("Reviewed",reviewed.toString(),accent)))
  ModuleMetrics(listOf(Triple("Assignments",rows.size.toString(),McqAccent),Triple("Past Deadline",overdue.toString(),GuardianAccent)))
  }
  OutlinedTextField(search,{search=it},label={Text("Search Title, Batch or Subject")},singleLine=true,modifier=Modifier.fillMaxWidth())
- if(kind=="Homework")Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("All","Upcoming","Past Due").forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}
+ if(kind=="Homework"){
+ listOf(listOf("All","Upcoming","Past Due"),listOf("Pending","Completed","Reviewed")).forEach{group->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}}
  }
- val visible=rows.filter{r->listOf("title","batch","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)} && (kind!="Homework" || when(filter){"Upcoming"->due(r)?.let{!it.isBefore(today)}==true;"Past Due"->due(r)?.isBefore(today)==true;else->true})}.let{list->if(kind=="Homework")list.sortedBy{due(it)?:LocalDate.MAX}else list}
+ }
+ val visible=rows.filter{r->listOf("title","batch","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)} && (kind!="Homework" || when(filter){"Upcoming"->due(r)?.let{!it.isBefore(today)}==true;"Past Due"->due(r)?.isBefore(today)==true;"Pending"->items(r.optJSONArray("submissions")).any{it.isNull("answer")};"Completed"->items(r.optJSONArray("submissions")).let{it.isNotEmpty()&&it.all{entry->!entry.isNull("answer")}};"Reviewed"->items(r.optJSONArray("submissions")).any{!it.isNull("answer")&&!it.isNull("feedback")};else->true})}.let{list->if(kind=="Homework")list.sortedBy{due(it)?:LocalDate.MAX}else list}
  if(!busy&&!demo&&visible.isEmpty())Card(Modifier.fillMaxWidth()){Column(Modifier.padding(20.dp)){Text("No Matching Records",style=MaterialTheme.typography.titleMedium);Text("Published content will appear here.")}}
  visible.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){ModuleRecord(r.optString("title"),"${r.optString("batch")} • ${r.optString("subject")}",accent);Text(r.optString("body"));if(staff && !demo && dbKind=="Study materials") { Row { TextButton(enabled=!busy,onClick={editTitle=r.optString("title");editBody=r.optString("body");editing=r}){Text("Edit Note")};TextButton(enabled=!busy,onClick={deleting=r}){Text("Delete Note",color=MaterialTheme.colorScheme.error)} } };if(kind=="Homework"){
  Text("Due: ${r.optString("deadline")}",color=if(due(r)?.isBefore(today)==true)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+ if(!demo) HomeworkFiles(r.getString("id"),"assignment",staff,host,publicKey,token,api)
  val submissions=items(r.optJSONArray("submissions")); val completed=submissions.count{!it.isNull("answer")}
  if(submissions.isNotEmpty()){Text("Submitted: $completed / ${submissions.size}");LinearProgressIndicator(progress={completed.toFloat()/submissions.size},modifier=Modifier.fillMaxWidth(),color=accent)}
  items(r.optJSONArray("submissions")).forEach{s->key(s.getString("student_id")){
- val submitted=!s.isNull("answer");Text("${s.optString("name")}: ${if(submitted) "Submitted" else "Pending"}");if(submitted)Text(s.optString("answer"));if(!s.isNull("feedback"))Text("Feedback: ${s.optString("feedback")}")
- if(role=="student"){var answer by remember{mutableStateOf(if(submitted)s.optString("answer") else "")};OutlinedTextField(answer,{answer=it},label={Text("Your answer")});Button(enabled=!busy&&answer.isNotBlank(),onClick={task{call("classroom_submit",JSONObject().put("p_post",r.getString("id")).put("p_answer",answer.trim()));refresh();msg="Submitted"}}){Text("Submit answer")}}
- if(staff&&submitted){var feedback by remember{mutableStateOf(if(s.isNull("feedback"))"" else s.optString("feedback"))};OutlinedTextField(feedback,{feedback=it},label={Text("Feedback")});Button(enabled=!busy&&feedback.isNotBlank(),onClick={task{call("classroom_review",JSONObject().put("p_post",r.getString("id")).put("p_student",s.getString("student_id")).put("p_feedback",feedback));refresh();msg="Feedback saved"}}){Text("Save feedback")}}
+ if(!demo) HomeworkFiles(r.getString("id"),s.getString("student_id"),role=="student" && due(r)?.let{!it.isBefore(today)}==true,host,publicKey,token,api)
+ val submitted=!s.isNull("answer");Text("${s.optString("name")}: ${if(submitted && !s.isNull("feedback")) "Reviewed" else if(submitted) "Submitted" else if(due(r)?.isBefore(today)==true) "Missed Deadline" else "Pending"}");if(submitted){Text(s.optString("answer"));if(!s.isNull("submitted_at"))Text("Submitted: ${s.optString("submitted_at")}");if(!s.isNull("marks"))Text("Marks: ${s.optInt("marks")} / 100")};if(!s.isNull("feedback"))Text("Feedback: ${s.optString("feedback")}")
+ if(role=="student" && due(r)?.let{!it.isBefore(today)}==true){var answer by remember{mutableStateOf(if(submitted)s.optString("answer") else "")};OutlinedTextField(answer,{answer=it},label={Text("Your Answer")},supportingText={Text("${answer.length} / 20000")},isError=answer.length>20000,modifier=Modifier.fillMaxWidth());if(submitted&&!s.isNull("feedback"))Text("Resubmitting clears previous feedback and marks.",color=MaterialTheme.colorScheme.tertiary);Button(enabled=!busy&&answer.isNotBlank()&&answer.length<=20000,onClick={task{call("classroom_submit",JSONObject().put("p_post",r.getString("id")).put("p_answer",answer.trim()));refresh();msg="Submitted"}}){Text(if(submitted) "Resubmit Answer" else "Submit Answer")}}
+ if(staff&&submitted){var marks by remember{mutableStateOf(if(s.isNull("marks")) "" else s.optString("marks"))};OutlinedTextField(marks,{marks=it},label={Text("Marks (0–100)")},singleLine=true,isError=marks.isNotEmpty() && marks.toIntOrNull()?.let{it in 0..100}!=true,modifier=Modifier.fillMaxWidth());var feedback by remember{mutableStateOf(if(s.isNull("feedback"))"" else s.optString("feedback"))};OutlinedTextField(feedback,{feedback=it},label={Text("Feedback")},supportingText={Text("${feedback.length} / 4000")},isError=feedback.length>4000,modifier=Modifier.fillMaxWidth());Button(enabled=!busy&&feedback.isNotBlank()&&feedback.length<=4000&&marks.toIntOrNull()?.let{it in 0..100}==true,onClick={task{call("classroom_evaluate",JSONObject().put("p_post",r.getString("id")).put("p_student",s.getString("student_id")).put("p_feedback",feedback).put("p_marks",marks.toInt()));refresh();msg="Feedback saved"}}){Text("Save Evaluation")}}
  }}
  }}}}}
  editing?.let { r -> AlertDialog(onDismissRequest={editing=null},title={Text("Edit Study Material")},text={Column { OutlinedTextField(editTitle,{editTitle=it},label={Text("Title")});OutlinedTextField(editBody,{editBody=it},label={Text("Notes")}) }},confirmButton={TextButton(enabled=!busy&&editTitle.isNotBlank()&&editTitle.length<=200&&editBody.isNotBlank()&&editBody.length<=20000,onClick={val t=editTitle.trim();val b=editBody.trim();editing=null;task{call("study_note_edit",JSONObject().put("p_id",r.getString("id")).put("p_title",t).put("p_body",b));refresh();msg="Note updated"}}){Text("Save")}},dismissButton={TextButton(onClick={editing=null}){Text("Cancel")}}) }

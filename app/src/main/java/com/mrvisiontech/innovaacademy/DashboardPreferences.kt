@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -31,8 +31,18 @@ internal val dashboardPalettes=listOf(
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(tr("অ্যাক্টিভিটি সেন্টার","Activity Center"),Modifier.weight(1f));Switch(activity,onActivity)}
   HorizontalDivider()
   Text(tr("দ্রুত কাজ (সর্বোচ্চ ৮টি)","Quick Actions (Up to 8)"),style=MaterialTheme.typography.titleMedium)
-  options.forEach { m -> Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=m in quick,onCheckedChange={checked->onQuick(if(checked)(quick+m).distinct().take(8) else quick-m)},enabled=m in quick || quick.size<8);Text(label(m),Modifier.weight(1f))} }
+  var expanded by remember { mutableStateOf(false) }
+ TextButton(onClick={expanded=!expanded}){Text(if(expanded) tr("বন্ধ করুন","Hide Selection") else tr("দ্রুত কাজ নির্বাচন","Select Quick Actions")+" (${quick.size}/8)")}
+ if(expanded) options.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){pair.forEach { m -> FilterChip(selected=m in quick,onClick={onQuick(if(m in quick) quick-m else (quick+m).distinct().take(8))},enabled=m in quick || quick.size<8,label={Text(label(m))},modifier=Modifier.weight(1f)) };if(pair.size==1) Spacer(Modifier.weight(1f))} }
   Text(tr("এই ফোনে পছন্দ সংরক্ষিত হবে।","Preferences are saved on this device."),style=MaterialTheme.typography.labelSmall)
   OutlinedButton(onClick=onReset,modifier=Modifier.fillMaxWidth()){Text(tr("ডিফল্ট সেটিংস ফিরিয়ে আনুন","Reset Dashboard Preferences"))}
+ } }
+}
+
+@Composable internal fun SettingsSection(title:String,icon:androidx.compose.ui.graphics.vector.ImageVector,content:@Composable ()->Unit){
+ var expanded by remember { mutableStateOf(false) }
+ OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(8.dp)) {
+  TextButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()) { Icon(icon,null); Spacer(Modifier.width(12.dp)); Text(title,Modifier.weight(1f)); Text(if(expanded) "−" else "+") }
+  if(expanded) content()
  } }
 }

@@ -1,5 +1,8 @@
 package com.mrvisiontech.innovaacademy
 
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -19,6 +22,7 @@ import java.util.Locale
 
 @Composable fun NoticePanel(role:String,demo:Boolean,api:(String,String?)->String){
  val scope=rememberCoroutineScope()
+ val context=LocalContext.current
  val currentApi by rememberUpdatedState(api)
  val staff=role in listOf("admin","teacher")
  var rows by remember(role,demo){mutableStateOf(emptyList<JSONObject>())}
@@ -70,10 +74,10 @@ import java.util.Locale
    }
   }
  }
- ModuleBanner("Notice Board","Academy announcements and important updates",NoticeAccent)
+ Text("Notice Board",style=MaterialTheme.typography.headlineSmall)
  if(demo){Text("Demo Mode • Sample Notice");Card{Column(Modifier.padding(12.dp)){Text("Monthly Examination",style=MaterialTheme.typography.titleMedium);Text("Please check the examination schedule.")}};return}
  val active=rows.filter{!it.optBoolean("archived")}
- ModuleMetrics(listOf(Triple("Active",active.size.toString(),ReportAccent),Triple("Unread",active.count{!it.optBoolean("is_read")}.toString(),StudentAccent),Triple("Urgent",active.count{it.optBoolean("urgent")}.toString(),NoticeAccent),Triple("History",(rows.size-active.size).toString(),SettingsAccent)))
+ Text("${active.size} Active • ${active.count{!it.optBoolean("is_read")}} Unread • ${active.count{it.optBoolean("urgent")}} Urgent • ${rows.size-active.size} History",style=MaterialTheme.typography.bodyMedium)
  Text("Counts reflect loaded notices",style=MaterialTheme.typography.labelSmall)
  if(staff){
   OutlinedButton(enabled=!busy,onClick={composing=!composing}){Text(if(composing)"Hide Composer" else "Create Notice")}
@@ -89,7 +93,7 @@ import java.util.Locale
  archiveId?.let{id->AlertDialog(onDismissRequest={archiveId=null},title={Text("Archive Notice?")},text={Text("This notice will be removed from the active board.")},confirmButton={TextButton(enabled=!busy,onClick={archiveId=null;task{call("notice_archive",JSONObject().put("p_id",id));refresh();msg="Archived"}}){Text("Archive")}},dismissButton={TextButton(onClick={archiveId=null}){Text("Cancel")}})}
  OutlinedTextField(search,{search=it},label={Text("Search Title, Message or Batch")},singleLine=true,modifier=Modifier.fillMaxWidth())
  Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("All","Unread","Urgent","Read","History").forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}
- Row{TextButton(enabled=!busy,onClick={task{refresh(true)}}){Text("Refresh")};TextButton(onClick={filter="All";search=""}){Text("Reset Filters")}}
+ Row{TextButton(enabled=!busy,onClick={task{refresh(true)}}){Text("Refresh")};TextButton(onClick={filter="All";search=""}){Text("Reset")}}
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
  if(stale) AcademyStatus("Notice Sync Failed","Notices May Be Outdated.",true,if(!busy) {{task{refresh(true)}}} else null)
  if(msg.isNotBlank())Text(msg)
@@ -97,17 +101,25 @@ import java.util.Locale
   val archived=r.optBoolean("archived")
   (when(filter){"History"->archived;"Unread"->!archived&&!r.optBoolean("is_read");"Urgent"->!archived&&r.optBoolean("urgent");"Read"->!archived&&r.optBoolean("is_read");else->!archived})&&listOf("title","body","batch").any{r.optString(it).contains(search.trim(),ignoreCase=true)}
  }.sortedWith(compareByDescending<JSONObject>{it.optBoolean("urgent")}.thenByDescending{runCatching{OffsetDateTime.parse(it.optString("created_at")).toInstant().toEpochMilli()}.getOrDefault(0L)})
- Text("Showing ${visible.size} Notices",style=MaterialTheme.typography.labelMedium)
+ Text("Showing ${visible.size} ${if(visible.size==1) "Notice" else "Notices"}",style=MaterialTheme.typography.labelMedium)
  if(loaded&&visible.isEmpty()&&!busy&&!stale) AcademyStatus("No Notices Found","Try Another Search or Filter.",false)
  visible.forEach{r->key(r.getString("id")){
+  var expanded by remember { mutableStateOf(false) }
   val isUrgent=r.optBoolean("urgent");val read=r.optBoolean("is_read")
   val date=runCatching{OffsetDateTime.parse(r.optString("created_at")).atZoneSameInstant(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a",Locale.ENGLISH))+" IST"}.getOrElse{r.optString("created_at").take(10)}
   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=if(isUrgent)MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)){
-   Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+   Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     ModuleTag(listOfNotNull(if(isUrgent)"Urgent" else null,if(read)"Read" else "Unread",if(r.optBoolean("archived"))"Archived" else null).joinToString(" • "),if(isUrgent) NoticeAccent else if(read) SettingsAccent else StudentAccent)
-    Text(r.optString("title"),style=MaterialTheme.typography.titleLarge)
+    Text(r.optString("title"),style=MaterialTheme.typography.titleMedium)
     Text(r.optString("batch")+" • "+date,style=MaterialTheme.typography.bodySmall)
-    HorizontalDivider();Text(r.optString("body"))
+    HorizontalDivider()
+    val noticeBody=r.optString("body")
+    Text(noticeBody,maxLines=if(expanded) Int.MAX_VALUE else 4,overflow=TextOverflow.Ellipsis)
+    if(noticeBody.isNotBlank()) TextButton(onClick={expanded=!expanded}){Text(if(expanded)"Show Less" else "Read Full Notice")}
+    if(staff && !r.optBoolean("archived")) TextButton(onClick={
+     val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"INNOVA ACADEMY\n"+r.optString("title")+"\n"+noticeBody)}
+     context.startActivity(Intent.createChooser(share,"Share Notice"))
+    }){Text("Share Notice")}
     if(!read)TextButton(enabled=!busy,onClick={task{call("notice_read",JSONObject().put("p_id",r.getString("id")));refresh()}}){Text("Mark as Read")}
     if(r.optBoolean("can_archive")&&!r.optBoolean("archived"))TextButton(enabled=!busy,onClick={archiveId=r.getString("id")}){Text("Archive")}
    }

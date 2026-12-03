@@ -1,0 +1,1 @@
+Previous-month outstanding filter and amount, ledger indicator and admin-only copyable per-charge reminder. No new SQL; use cumulative v2.0.7 migration if pending. Previous-month status is not a contractual deadline. No automated messaging. Build not tested.

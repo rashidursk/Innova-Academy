@@ -1,0 +1,1 @@
+Published MCQ performance summary for student and guardian: unweighted mean, min/max, subject bars, recent 10 results. Guardian summary combines linked students, explicitly labeled. No new SQL; apply v2.0.2 combined migration if pending. No compilation or device testing performed. PDF export and individual guardian filtering pending.

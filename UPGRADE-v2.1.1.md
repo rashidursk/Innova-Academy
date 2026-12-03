@@ -1,0 +1,1 @@
+Notice cards: compact title and padding, expandable body, staff-only manual text sharing of active notices. No SQL changes. Sharing leaves the app; staff must choose recipients carefully. Build and device tests pending.

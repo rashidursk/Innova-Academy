@@ -21,7 +21,7 @@ import java.time.LocalDate
  Text("$label: ${options.firstOrNull{it.first==value}?.second ?: "Select"}",modifier=Modifier.weight(1f));Text("▾")
  }
  DropdownMenu(open,{open=false},modifier=Modifier.heightIn(max=androidx.compose.ui.unit.Dp(360f))){
- if(options.size>8) OutlinedTextField(query,{query=it},label={Text("Search $label")},singleLine=true,modifier=Modifier.width(androidx.compose.ui.unit.Dp(240f)))
+ if(options.size>8) OutlinedTextField(query,{query=it},label={Text("Search $label")},shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)),singleLine=true,modifier=Modifier.width(androidx.compose.ui.unit.Dp(240f)))
  val matches=options.filter{it.second.contains(query.trim(),true)}
  if(matches.isEmpty()) DropdownMenuItem(text={Text("No matching options")},onClick={},enabled=false)
  matches.forEach{option->DropdownMenuItem(text={Text(option.second)},onClick={open=false;change(option.first)},trailingIcon={if(option.first==value)Text("✓")})}

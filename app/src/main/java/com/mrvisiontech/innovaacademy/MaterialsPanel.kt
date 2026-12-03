@@ -29,7 +29,7 @@ import javax.net.ssl.HttpsURLConnection
 import java.io.File
 import java.util.UUID
 
-private fun transfer(base:String,key:String,token:String,path:String,method:String,bytes:ByteArray?=null,mime:String="application/json"):ByteArray {
+internal fun transfer(base:String,key:String,token:String,path:String,method:String,bytes:ByteArray?=null,mime:String="application/json"):ByteArray {
  val url=URL(base.trim().trimEnd('/')+path);require(url.protocol=="https" && url.host.matches(Regex("[a-zA-Z0-9-]+\\.supabase\\.co")) && url.port==-1 && url.userInfo==null)
  val c=url.openConnection() as HttpsURLConnection
  try { c.instanceFollowRedirects=false;c.useCaches=false;c.setRequestProperty("Cache-Control","no-store");c.connectTimeout=15000;c.readTimeout=30000;c.requestMethod=method;c.setRequestProperty("apikey",key);c.setRequestProperty("Authorization","Bearer $token");if(bytes!=null){c.doOutput=true;c.setRequestProperty("Content-Type",mime);c.outputStream.use{it.write(bytes)}};val status=c.responseCode;if(status !in 200..299)throw HttpFailure(status);return c.inputStream.use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=10485760){"Document exceeds size limit"};out.write(buffer,0,n)};out.toByteArray()} } finally {c.disconnect()}
@@ -42,13 +42,13 @@ private fun localInfo(context:android.content.Context,u:Uri):StudyLocalInfo {
  } ?: StudyLocalInfo("Document",null)
 }
 private fun studySize(n:Long?):String=when {n==null->"Size unknown";n>=1048576->String.format(java.util.Locale.ROOT,"%.2f MB",n/1048576.0);else->String.format(java.util.Locale.ROOT,"%.1f KB",n/1024.0)}
-private fun readStudyFile(context:android.content.Context,u:Uri):ByteArray=requireNotNull(context.contentResolver.openInputStream(u)){"Cannot open document"}.use{input->val out=java.io.ByteArrayOutputStream();val buf=ByteArray(8192);while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=10485760){"File exceeds 10 MB"};out.write(buf,0,n)};out.toByteArray().also{require(it.isNotEmpty())}}
+internal fun readStudyFile(context:android.content.Context,u:Uri):ByteArray=requireNotNull(context.contentResolver.openInputStream(u)){"Cannot open document"}.use{input->val out=java.io.ByteArrayOutputStream();val buf=ByteArray(8192);while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=10485760){"File exceeds 10 MB"};out.write(buf,0,n)};out.toByteArray().also{require(it.isNotEmpty())}}
 @Composable fun MaterialsPanel(role:String,demo:Boolean,base:String,key:String,token:String,api:(String,String?)->String){
  val context=LocalContext.current;val scope=rememberCoroutineScope();val staff=role in listOf("admin","teacher")
  var loaded by remember{mutableStateOf(false)};var rows by remember{mutableStateOf(emptyList<JSONObject>())};var batches by remember{mutableStateOf(emptyList<JSONObject>())};var subjects by remember{mutableStateOf(emptyList<JSONObject>())}
  var createNote by remember{mutableStateOf(false)};var noteBody by remember{mutableStateOf("")};var pendingNote by remember{mutableStateOf("")};var notes by remember{mutableStateOf(emptyList<JSONObject>())};var post by remember{mutableStateOf("")};var batch by remember{mutableStateOf("")};var subject by remember{mutableStateOf("")};var title by remember{mutableStateOf("")};var search by remember{mutableStateOf("")};var uris by remember{mutableStateOf(emptyList<Uri>())};var progress by remember{mutableStateOf("")};var completed by remember{mutableStateOf(0)};var total by remember{mutableStateOf(1)};var busy by remember{mutableStateOf(false)};var msg by remember{mutableStateOf("")};var preview by remember{mutableStateOf<Bitmap?>(null)};var selected by remember{mutableStateOf<JSONObject?>(null)};var page by remember{mutableStateOf(0)};var pages by remember{mutableStateOf(0)}
  var previewBytes by remember { mutableStateOf<ByteArray?>(null) }; var previewId by remember { mutableStateOf("") }
- var fileFilter by remember { mutableStateOf("All") }; var manageable by remember{mutableStateOf(emptySet<String>())}
+ var librarySubject by remember { mutableStateOf("") }; var libraryBatch by remember { mutableStateOf("") }; var librarySort by remember { mutableStateOf("Recent") }; var libraryLimit by remember { mutableStateOf(20) }; var fileFilter by remember { mutableStateOf("All") }; var manageable by remember{mutableStateOf(emptySet<String>())}
  var editing by remember{mutableStateOf<JSONObject?>(null)};var rename by remember{mutableStateOf("")};var deleting by remember{mutableStateOf<JSONObject?>(null)}
  fun items(a:JSONArray)=(0 until a.length()).map{a.getJSONObject(it)}
  suspend fun refresh(){withContext(Dispatchers.IO){val r=items(JSONArray(api("/rest/v1/rpc/study_linked_list","{}")));val o=if(staff)JSONObject(api("/rest/v1/rpc/classroom_options","{}"))else JSONObject();Triple(r,items(o.optJSONArray("batches")?:JSONArray()),items(o.optJSONArray("subjects")?:JSONArray()))}.let{rows=it.first;batches=it.second;subjects=it.third;loaded=true};if(staff)manageable=withContext(Dispatchers.IO){val a=JSONArray(api("/rest/v1/rpc/study_manageable_ids","{}"));(0 until a.length()).map{a.getString(it)}.toSet()};if(staff)notes=withContext(Dispatchers.IO){items(JSONArray(api("/rest/v1/rpc/classroom_list",JSONObject().put("p_kind","Study materials").toString())))}}
@@ -106,10 +106,21 @@ private fun readStudyFile(context:android.content.Context,u:Uri):ByteArray=requi
  ModuleMetrics(listOf(Triple("Documents",rows.size.toString(),LibraryAccent),Triple("PDF Files",rows.count{it.optString("mime")=="application/pdf"}.toString(),ExamAccent)))
  OutlinedTextField(search,{search=it},label={Text("Search Documents")},modifier=Modifier.fillMaxWidth(),singleLine=true);TextButton(enabled=!busy,onClick={task{refresh()}}){Text("Refresh")}
  Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("All","PDF","Images","Linked").forEach{f->FilterChip(selected=fileFilter==f,onClick={fileFilter=f},label={Text(f)})}}
- val visible=rows.filter{r->listOf("title","subject","batch","post_title").any{r.optString(it).contains(search.trim(),true)} && when(fileFilter){"PDF"->r.optString("mime")=="application/pdf";"Images"->r.optString("mime").startsWith("image/");"Linked"->!r.isNull("post_title");else->true}}
+ val librarySubjects=remember(rows){rows.map{it.optString("subject")}.filter{it.isNotBlank()}.distinct().sorted()}
+ val libraryBatches=remember(rows){rows.map{it.optString("batch")}.filter{it.isNotBlank()}.distinct().sorted()}
+ LibraryFilter("Subject",librarySubjects,librarySubject){librarySubject=it}
+ LibraryFilter("Batch",libraryBatches,libraryBatch){libraryBatch=it}
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=librarySort=="Recent",onClick={librarySort="Recent"},label={Text("Recent")});FilterChip(selected=librarySort=="Title",onClick={librarySort="Title"},label={Text("Title A–Z")});TextButton(onClick={search="";librarySubject="";libraryBatch="";fileFilter="All";librarySort="Recent"}){Text("Reset")}}
+ LaunchedEffect(search,librarySubject,libraryBatch,fileFilter,librarySort){libraryLimit=20}
+ val visible=remember(rows,search,librarySubject,libraryBatch,fileFilter,librarySort){
+  val filtered=rows.filter{r->(librarySubject.isBlank()||r.optString("subject")==librarySubject)&&(libraryBatch.isBlank()||r.optString("batch")==libraryBatch)&&search.trim().split(Regex("\\s+")).all{term->listOf("title","subject","batch","post_title").any{r.optString(it).contains(term,true)}}&&when(fileFilter){"PDF"->r.optString("mime")=="application/pdf";"Images"->r.optString("mime").startsWith("image/");"Linked"->!r.isNull("post_title");else->true}}
+  if(librarySort=="Title")filtered.sortedBy{it.optString("title").lowercase(java.util.Locale.ROOT)} else filtered
+ }
  Text("${visible.size} of ${rows.size} Documents",style=MaterialTheme.typography.bodySmall)
  if(loaded&&!busy&&visible.isEmpty()&&msg.isBlank()) AcademyStatus("No Documents Found","Try Another Search or Refresh.",false)
- visible.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){ModuleRecord(r.optString("title"),r.optString("batch")+" • "+r.optString("subject"),LibraryAccent);if(!r.isNull("post_title"))Text("Linked Note: "+r.optString("post_title"));ModuleTag(if(r.optString("mime")=="application/pdf") "PDF" else "Image",LibraryAccent);Row{TextButton(enabled=!busy,onClick={task{show(r,0)}}){Text("Preview")};TextButton(enabled=!busy,onClick={selected=r;save.launch("study-${r.getString("id")}."+when(r.getString("mime")){"application/pdf"->"pdf";"image/png"->"png";else->"jpg"})}){Text("Download")};TextButton(enabled=!busy,onClick={task{shareDocument(r)}}){Text("Share")}};if(r.optString("id") in manageable){Row{TextButton(enabled=!busy,onClick={editing=r;rename=r.optString("title")}){Text("Rename")};TextButton(enabled=!busy,onClick={deleting=r}){Text("Delete")}}}}}}
+ visible.take(libraryLimit).forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(8.dp)){ModuleRecord(r.optString("title"),r.optString("batch")+" • "+r.optString("subject"),LibraryAccent);if(!r.isNull("post_title"))Text("Linked Note: "+r.optString("post_title"));ModuleTag(if(r.optString("mime")=="application/pdf") "PDF" else "Image",LibraryAccent);Row{TextButton(enabled=!busy,onClick={task{show(r,0)}}){Text("Preview")};TextButton(enabled=!busy,onClick={selected=r;save.launch("study-${r.getString("id")}."+when(r.getString("mime")){"application/pdf"->"pdf";"image/png"->"png";else->"jpg"})}){Text("Download")};TextButton(enabled=!busy,onClick={task{shareDocument(r)}}){Text("Share")}};if(r.optString("id") in manageable){Row{TextButton(enabled=!busy,onClick={editing=r;rename=r.optString("title")}){Text("Rename")};TextButton(enabled=!busy,onClick={deleting=r}){Text("Delete")}}}}}}
+ if(visible.size>libraryLimit)OutlinedButton(onClick={libraryLimit+=20},modifier=Modifier.fillMaxWidth()){Text("Show More (${minOf(libraryLimit,visible.size)} of ${visible.size})")}
+ if(rows.size>=200)Text("Showing up to 200 recent accessible documents.",style=MaterialTheme.typography.bodySmall)
  editing?.let{r->AlertDialog(onDismissRequest={editing=null},title={Text("Rename Document")},text={OutlinedTextField(rename,{rename=it},label={Text("Document Title")})},confirmButton={TextButton(enabled=rename.trim().length in 1..200&&!busy,onClick={val name=rename.trim();editing=null;task{withContext(Dispatchers.IO){api("/rest/v1/rpc/study_document_rename",JSONObject().put("p_id",r.getString("id")).put("p_title",name).toString())};refresh();msg="Document renamed"}}){Text("Save")}},dismissButton={TextButton(onClick={editing=null}){Text("Cancel")}})}
  deleting?.let{r->AlertDialog(onDismissRequest={deleting=null},title={Text("Delete Document?")},text={Text("Permanently remove ${r.optString("title")}? The linked note will remain.")},confirmButton={TextButton(enabled=!busy,onClick={deleting=null;task{withContext(Dispatchers.IO){val id=r.getString("id");transfer(base,key,token,"/storage/v1/object/study-materials/$id","DELETE");api("/rest/v1/rpc/study_document_cleanup",JSONObject().put("p_id",id).toString())};if(selected?.optString("id")==r.optString("id")){preview=null;selected=null};refresh();msg="Document deleted"}}){Text("Delete")}},dismissButton={TextButton(onClick={deleting=null}){Text("Cancel")}})}
  preview?.let{b->
@@ -141,3 +152,14 @@ private fun readStudyFile(context:android.content.Context,u:Uri):ByteArray=requi
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank()) AcademyStatus(if(msg.startsWith("Operation failed")) "Document Operation Failed" else "Document Library",msg,msg.startsWith("Operation failed"))
 }
 @Composable private fun MaterialChoice(label:String,rows:List<JSONObject>,value:String,change:(String)->Unit){var open by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={open=true}){Text(rows.firstOrNull{it.optString("id")==value}?.optString("name")?:label)};DropdownMenu(open,{open=false}){rows.forEach{r->DropdownMenuItem(text={Text(r.optString("name"))},onClick={change(r.getString("id"));open=false})}}}}
+
+@Composable private fun LibraryFilter(label:String,options:List<String>,value:String,change:(String)->Unit){
+ var open by remember{mutableStateOf(false)}
+ Box(Modifier.fillMaxWidth()){
+  OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()){Text(if(value.isBlank()) "All $label" else "$label: $value",maxLines=1)}
+  DropdownMenu(expanded=open,onDismissRequest={open=false}){
+   DropdownMenuItem(text={Text("All $label")},onClick={change("");open=false})
+   options.forEach{option->DropdownMenuItem(text={Text(option)},onClick={change(option);open=false})}
+  }
+ }
+}

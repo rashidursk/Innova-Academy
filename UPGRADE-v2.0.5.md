@@ -1,0 +1,1 @@
+Digital ID: center-cropped photos, typography, ID search, share saved PDF. Admin-only access unchanged. No new SQL. Existing QR is an identifier, not verification. Photos are local and temporary. Build and device tests pending.

@@ -1,0 +1,1 @@
+UI refinement: rounded module and picker search, localized study tabs and clear-search label, compact horizontal profile card, theme-aware navigation indicator. No SQL changes. Compilation and device testing pending.
