@@ -11,8 +11,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 
-internal class DashboardCache(context: Context) {
- private val prefs=context.getSharedPreferences("academy_dashboard_cache",Context.MODE_PRIVATE)
+internal class DashboardCache(context: Context, namespace: String = "dashboard") {
+ private val prefs=context.getSharedPreferences("academy_${namespace}_cache",Context.MODE_PRIVATE)
  private val alias="innova_dashboard_v1"
  private fun key(): SecretKey {
   val store=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

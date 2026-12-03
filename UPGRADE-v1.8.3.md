@@ -1,0 +1,2 @@
+# Attendance Analytics
+Adds inclusive date range filters, monthly/batch/student-name grouping, attendance rate bars and a 75% warning. Uses existing authorized attendance_history RPC (latest 1000 records); no new migration. Present and Late count as attended, Leave remains in denominator. Identical names in the same batch cannot be distinguished by existing RPC. PDF export and full server-side history remain pending. Android build not tested.

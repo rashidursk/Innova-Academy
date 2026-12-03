@@ -24,6 +24,7 @@ fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(Strin
  var filter by remember { mutableStateOf("All Students") }
  var classFilter by remember { mutableStateOf("All Classes") }
  var batchFilter by remember { mutableStateOf("All Batches") }
+ var page by remember { mutableIntStateOf(0) }
  var compact by remember { mutableStateOf(false) }
  var sort by remember { mutableStateOf("Name A–Z") }
  var confirm by remember { mutableStateOf(false) }
@@ -68,7 +69,15 @@ fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(Strin
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=!compact,onClick={compact=false},label={Text("Cards")});FilterChip(selected=compact,onClick={compact=true},label={Text("Compact List")})}
   Text("Showing ${visible.size} of ${records.size} loaded students")
   if(visible.isEmpty()&&!busy) Text("No Matching Students")
-  visible.forEach{r->
+  LaunchedEffect(query,filter,classFilter,batchFilter,sort){page=0}
+  val lastPage=((visible.size-1).coerceAtLeast(0))/25
+  val currentPage=page.coerceIn(0,lastPage)
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   TextButton(enabled=currentPage>0,onClick={page=currentPage-1}){Text("Previous")}
+   Text("Page ${currentPage+1} / ${lastPage+1}",modifier=Modifier.padding(top=12.dp))
+   TextButton(enabled=currentPage<lastPage,onClick={page=currentPage+1}){Text("Next")}
+  }
+  visible.drop(currentPage*25).take(25).forEach{r->
    ElevatedCard(modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
     ModuleIdentity(r.optString("name"),r.optString("student_code"),StudentAccent,r.optBoolean("active"));if(!compact){Text("Admission Date: ${r.optString("admission_date")}");Text("Guardian: ${r.optString("guardian")} • Phone: ${r.optString("phone")}");Text("Class: ${r.optString("class_name")} • Batch: ${r.optString("batch")}");Text("Fee: ₹${r.optString("monthly_fee")} • ${if(r.optBoolean("active")) "Active" else "Inactive"}")}
     TextButton(enabled=!busy,onClick={profileId=r.getString("id")}){Text("View Profile")}

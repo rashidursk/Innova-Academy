@@ -10,16 +10,31 @@ import java.time.LocalDate
 import java.time.ZoneId
 import androidx.compose.ui.unit.dp
 
-@Composable fun RoutinePanel(admin:Boolean,demo:Boolean,close:()->Unit,api:(String,String?)->String){
+@Composable internal fun RoutinePanel(admin:Boolean,demo:Boolean,close:()->Unit,cache:DashboardCache?=null,host:String="",role:String="",token:String="",api:(String,String?)->String){
  val scope=rememberCoroutineScope(); var busy by remember{mutableStateOf(false)}; var msg by remember{mutableStateOf("")}; var options by remember{mutableStateOf(JSONObject())}; var rows by remember{mutableStateOf(emptyList<JSONObject>())}; var id by remember{mutableStateOf("")}; var batch by remember{mutableStateOf("")}; var teacher by remember{mutableStateOf("")}; var subject by remember{mutableStateOf("")}; var day by remember{mutableStateOf(1)}; var start by remember{mutableStateOf("09:00")}; var end by remember{mutableStateOf("10:00")}; var cancelled by remember{mutableStateOf(false)}; var today by remember{mutableStateOf(false)}
  var search by remember{mutableStateOf("")}; var filterDay by remember{mutableStateOf(0)}; var status by remember{mutableStateOf("All")}; var batchFilter by remember{mutableStateOf("")}
  val days=listOf("Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday")
  fun items(a:JSONArray?)=if(a==null) emptyList() else (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(name:String,data:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$name",data.toString())}
- suspend fun refresh(){rows=items(JSONArray(call("routine_list")));if(admin)options=JSONObject(call("routine_options"))}
+ var cachedTime by remember { mutableStateOf<Long?>(null) }
+ suspend fun refresh(){
+  val eligible = !demo && (!admin)
+  try {
+   val result = JSONArray(call("routine_list"))
+   rows=items(result); cachedTime=null
+   if(eligible) withContext(Dispatchers.IO){cache?.save(host,role,token,JSONObject().put("rows",result),System.currentTimeMillis())}
+  } catch(e:java.io.IOException){
+   if(e is HttpFailure){if(eligible && e.status in listOf(401,403)){rows=emptyList();cachedTime=null;withContext(Dispatchers.IO){cache?.clear()}};throw e}
+   if(!eligible || e !is java.net.UnknownHostException && e !is java.net.ConnectException && e !is java.net.SocketTimeoutException && e !is java.net.NoRouteToHostException) throw e
+   val saved=withContext(Dispatchers.IO){cache?.read(host,role,token)} ?: throw e
+   rows=items(saved.getJSONObject("metrics").getJSONArray("rows"));cachedTime=saved.getLong("time");return
+  }
+  if(admin)options=JSONObject(call("routine_options"))
+ }
  fun task(action:suspend ()->Unit){if(busy)return;busy=true;msg="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){msg="Operation failed. Check permissions, schema and schedule conflicts."}finally{busy=false}}}
  LaunchedEffect(Unit){if(!demo)task{refresh()} else rows=(1..6).map{d->JSONObject().put("weekday",d).put("starts","09:00").put("ends","10:00").put("batch","Morning").put("subject",if(d%2==0)"English" else "Mathematics").put("teacher","Sample Teacher")}}
  ModuleBanner("Class Routine","Weekly Schedule • Classes • Teachers",RoutineAccent)
+ cachedTime?.let { time -> Text("Offline copy • Last synced: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))}",color=MaterialTheme.colorScheme.tertiary) }
  if(demo)Text("Demo mode: sample weekly routine")
  if(admin&&!demo){
  ModuleSection(if(id.isEmpty())"New Weekly Class" else "Edit Weekly Class")

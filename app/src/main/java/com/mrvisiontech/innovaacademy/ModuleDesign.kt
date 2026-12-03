@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.School
 
 internal val StudentAccent = Color(0xFF2457B5)
 internal val TeacherAccent = Color(0xFF6941A5)
@@ -19,7 +21,7 @@ internal val AttendanceAccent = Color(0xFF147447)
 internal val FeeAccent = Color(0xFF9A4C08)
 
 @Composable internal fun ModuleBanner(title:String, subtitle:String, accent:Color){
- Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(accent,accent.copy(alpha=0.88f))),RoundedCornerShape(20.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+ Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(accent,androidx.compose.ui.graphics.lerp(accent,Color.Black,0.22f))),RoundedCornerShape(24.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
  Text(title,color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
  Text(subtitle,color=Color.White,style=MaterialTheme.typography.bodyMedium)
  }
@@ -78,7 +80,7 @@ internal val SettingsAccent = Color(0xFF475569)
  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh)){
  Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
  Box(Modifier.size(68.dp).background(Brush.linearGradient(listOf(Color(0xFF075985),Color(0xFF006B54))),RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){
- Text("IA",color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+ Icon(Icons.Filled.School,null,tint=Color.White,modifier=Modifier.size(36.dp))
  }
  Text("INNOVA ACADEMY",fontWeight=FontWeight.Bold)
  Text(message,style=MaterialTheme.typography.bodyMedium)

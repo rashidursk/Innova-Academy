@@ -17,6 +17,7 @@ import java.time.LocalDate
  val marks=remember{mutableStateMapOf<String,String>()}; val original=remember{mutableStateMapOf<String,String>()}
  val statuses=listOf("Present","Absent","Late","Leave")
  var search by remember{mutableStateOf("")}; var filter by remember{mutableStateOf("All")}; var historyBatch by remember{mutableStateOf("All")}; var historyDay by remember{mutableStateOf("")}
+ var fromDay by remember{mutableStateOf("")}; var toDay by remember{mutableStateOf("")}
  var historySort by remember{mutableStateOf("Newest First")}
  var confirm by remember{mutableStateOf<(() -> Unit)?>(null)}
  val dirty=entry && marks.toMap()!=original.toMap()
@@ -40,7 +41,8 @@ import java.time.LocalDate
  Button(enabled=!busy&&!demo&&batch.isNotBlank()&&validDay,onClick={change{task{val fetched=rpc("attendance_roster",JSONObject().put("p_batch",batch).put("p_day",day));clearRoster();rows=fetched;loadedDay=day;loadedBatch=batch;rows.forEach{val id=it.getString("id");val status=it.optString("status");marks[id]=status;original[id]=status};if(rows.isEmpty())message="No allocated students"}}}){Text("Load Roster")}
  }
  if(rows.isNotEmpty()){
- val matched=rows.filter{r->val status=if(entry)marks[r.getString("id")].orEmpty() else r.optString("status");(filter=="All"||filter==status||(filter=="Unmarked"&&status !in statuses))&&(r.optString("name").contains(search.trim(),true)||(!entry&&r.optString("batch").contains(search.trim(),true)))&&(entry||((historyBatch=="All"||r.optString("batch")==historyBatch)&&(historyDay.isBlank()||r.optString("day").startsWith(historyDay.trim()))))}
+ val rangeValid=(fromDay.isBlank()||runCatching{LocalDate.parse(fromDay)}.isSuccess)&&(toDay.isBlank()||runCatching{LocalDate.parse(toDay)}.isSuccess)&&(fromDay.isBlank()||toDay.isBlank()||fromDay<=toDay)
+ val matched=rows.filter{r->val status=if(entry)marks[r.getString("id")].orEmpty() else r.optString("status");(filter=="All"||filter==status||(filter=="Unmarked"&&status !in statuses))&&(r.optString("name").contains(search.trim(),true)||(!entry&&r.optString("batch").contains(search.trim(),true)))&&(entry||((rangeValid&&(fromDay.isBlank()||r.optString("day")>=fromDay)&&(toDay.isBlank()||r.optString("day")<=toDay))&&(historyBatch=="All"||r.optString("batch")==historyBatch)&&(historyDay.isBlank()||r.optString("day").startsWith(historyDay.trim()))))}
  val visible=if(entry)matched else when(historySort){"Oldest First"->matched.sortedBy{it.optString("day")};"Student Name"->matched.sortedBy{it.optString("name").lowercase()};else->matched.sortedByDescending{it.optString("day")}}
  val summary=if(entry)rows.map{marks[it.getString("id")].orEmpty()} else visible.map{it.optString("status")}
  Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -52,18 +54,22 @@ import java.time.LocalDate
  OutlinedTextField(search,{search=it},label={Text("Search Student")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
  (listOf("All")+statuses+if(entry)listOf("Unmarked") else emptyList()).chunked(3).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){pair.forEach{s->FilterChip(selected=filter==s,onClick={filter=s},enabled=!busy,label={Text(s)})}}}
  if(!entry){
+ OutlinedTextField(fromDay,{fromDay=it},label={Text("From Date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+ OutlinedTextField(toDay,{toDay=it},label={Text("To Date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+ if(!rangeValid)Text("Invalid Date Range",color=MaterialTheme.colorScheme.error)
  OutlinedTextField(historyDay,{historyDay=it},label={Text("Date / Month (YYYY-MM-DD / YYYY-MM)")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={historyDay=LocalDate.now().toString()}){Text("Today")};TextButton(onClick={historyDay=LocalDate.now().minusDays(1).toString()}){Text("Yesterday")};TextButton(onClick={historyDay=LocalDate.now().toString().take(7)}){Text("This Month")}}
  ModulePicker("Batch",(listOf("All")+rows.map{it.optString("batch")}.distinct().sorted()).map{it to it},historyBatch,!busy){historyBatch=it}
  ModulePicker("Sort By",listOf("Newest First","Oldest First","Student Name").map{it to it},historySort,!busy){historySort=it}
  Text("Latest ${rows.size} available records (server limit: 1,000)")
  }
- TextButton(enabled=!busy,onClick={search="";filter="All";historyDay="";historyBatch="All";historySort="Newest First"}){Text("Reset Filters")}
+ TextButton(enabled=!busy,onClick={search="";filter="All";historyDay="";historyBatch="All";historySort="Newest First";fromDay="";toDay=""}){Text("Reset Filters")}
  if(entry){
  TextButton(enabled=!busy,onClick={rows.forEach{val id=it.getString("id");if(marks[id] !in statuses)marks[id]="Present"}}){Text("Mark Unmarked Present")}
  TextButton(enabled=!busy,onClick={confirm={rows.forEach{marks[it.getString("id")]="Present"}}}){Text("Mark All Present")}
  if(dirty)Text("Unsaved Changes",color=MaterialTheme.colorScheme.primary)
  }
+ if(!entry)AttendanceAnalytics(visible)
  Text("Showing ${visible.size} of ${rows.size}")
  if(visible.isEmpty())Text("No matching records")
  visible.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){

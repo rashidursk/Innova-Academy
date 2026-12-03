@@ -1,6 +1,18 @@
 package com.mrvisiontech.innovaacademy
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import android.os.Build
+import android.app.NotificationManager
+import android.app.NotificationChannel
+import android.app.Notification
+import android.app.PendingIntent
+import android.content.Intent
+import android.content.Context
+import android.content.pm.PackageManager
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,6 +34,12 @@ private data class ActivityItem(val title:String,val detail:String,val target:St
 
 @Composable internal fun ActivityCenter(role:String,bn:Boolean,demo:Boolean,open:(String)->Unit,api:(String,String?)->String){
  fun tr(b:String,e:String)=if(bn)b else e
+ val context=LocalContext.current
+ val prefs=remember(context){context.getSharedPreferences("activity_notifications",Context.MODE_PRIVATE)}
+ var alerts by remember {mutableStateOf(prefs.getBoolean("enabled",false))}
+ val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ granted ->
+  alerts=granted; prefs.edit().putBoolean("enabled",granted).apply()
+ }
  val learner=role in listOf("student","guardian")
  val currentApi by rememberUpdatedState(api)
  var entries by remember(role,demo){mutableStateOf(emptyList<ActivityItem>())}
@@ -55,9 +73,27 @@ private data class ActivityItem(val title:String,val detail:String,val target:St
    source("fee_list"){raw->val due=rows(raw).map{it.getString("due").toBigDecimal()}.filter{it>BigDecimal.ZERO};val total=due.fold(BigDecimal.ZERO){a,b->a+b};next.add(ActivityItem(tr("বকেয়া ফি","Outstanding Fees"),"₹${total.toPlainString()} • ${due.size} ${tr("বকেয়া","Open Charges")}","Fees",Color(0xFF9A4C08)))}
   }
   entries=next.toList();errors=failures;synced=System.currentTimeMillis();busy=false
+  if(refresh>0 && alerts && failures==0 && next.isNotEmpty()) {
+   if(Build.VERSION.SDK_INT<33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED){
+    val manager=context.getSystemService(NotificationManager::class.java)
+    manager.createNotificationChannel(NotificationChannel("academy_activity","Academy Activity",NotificationManager.IMPORTANCE_DEFAULT))
+    val intent=PendingIntent.getActivity(context,0,Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val notification=Notification.Builder(context,"academy_activity").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("INNOVA ACADEMY").setContentText(tr("অ্যাক্টিভিটি সেন্টার আপডেট হয়েছে","Activity Center Updated")).setContentIntent(intent).setAutoCancel(true).setVisibility(Notification.VISIBILITY_SECRET).build()
+    runCatching { manager.notify(186,notification) }
+   }
+  }
  }
  val shown=if(demo) listOf(ActivityItem(tr("অপঠিত বিজ্ঞপ্তি","Unread Notices"),"3 • 1 ${tr("জরুরি","Urgent")}","Notices",Color(0xFFAD235F)),ActivityItem(tr("আসন্ন পরীক্ষা","Upcoming Exams"),"2",when(role){"admin"->"Exams";"teacher"->"Marks Entry";else->"Results"},Color(0xFF925D0A)))+(if(learner)listOf(ActivityItem(tr("অসম্পূর্ণ বাড়ির কাজ","Pending Homework"),"2","Homework",Color(0xFF5145B5)),ActivityItem(tr("বকেয়া ফি","Outstanding Fees"),"₹500","Fees",Color(0xFF9A4C08)))else emptyList()) else entries
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(tr("অ্যাক্টিভিটি সেন্টার","Activity Center"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);if(!demo)TextButton(onClick={refresh++},enabled=!busy){Text(tr("রিফ্রেশ","Refresh"))}}
+ if(!demo) {
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+   Column(Modifier.weight(1f)){Text(tr("নোটিফিকেশন","Notifications"));Text(tr("ম্যানুয়াল রিফ্রেশের পরে","After Manual Refresh"),style=MaterialTheme.typography.labelSmall)}
+   Switch(checked=alerts,onCheckedChange={enabled->
+    if(enabled && Build.VERSION.SDK_INT>=33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    else {alerts=enabled;prefs.edit().putBoolean("enabled",enabled).apply();if(!enabled)context.getSystemService(NotificationManager::class.java).cancel(186)}
+   })
+  }
+ }
  if(demo)Text(tr("নমুনা তথ্য","Demo Data"),style=MaterialTheme.typography.labelSmall)
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
  if(errors>0)Text(tr("কিছু তথ্য পাওয়া যায়নি। আবার রিফ্রেশ করুন।","Some sources are unavailable. Refresh to retry."),color=MaterialTheme.colorScheme.error)

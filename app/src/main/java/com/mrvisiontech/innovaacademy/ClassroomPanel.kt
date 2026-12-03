@@ -14,7 +14,7 @@ import kotlinx.coroutines.*
 import org.json.*
 import java.time.LocalDate
 
-@Composable fun ClassroomPanel(kind:String,role:String,demo:Boolean,close:()->Unit,api:(String,String?)->String){
+@Composable internal fun ClassroomPanel(kind:String,role:String,demo:Boolean,close:()->Unit,cache:DashboardCache?=null,host:String="",token:String="",api:(String,String?)->String){
  val dbKind=if(kind=="Study Materials") "Study materials" else kind
  val accent=if(kind=="Homework") Color(0xFF5145B5) else Color(0xFF007C91)
  val scope=rememberCoroutineScope(); val staff=role in listOf("admin","teacher")
@@ -27,10 +27,25 @@ import java.time.LocalDate
  fun due(r:JSONObject)=runCatching{LocalDate.parse(r.optString("deadline"))}.getOrNull()
  fun items(a:JSONArray?)=if(a==null) emptyList() else (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(name:String,data:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$name",data.toString())}
- suspend fun refresh(){rows=items(JSONArray(call("classroom_list",JSONObject().put("p_kind",dbKind))));if(staff)options=JSONObject(call("classroom_options"))}
+ var cachedTime by remember { mutableStateOf<Long?>(null) }
+ suspend fun refresh(){
+  val eligible = !demo && (!staff && kind=="Study Materials")
+  try {
+   val result = JSONArray(call("classroom_list",JSONObject().put("p_kind",dbKind)))
+   rows=items(result); cachedTime=null
+   if(eligible) withContext(Dispatchers.IO){cache?.save(host,role,token,JSONObject().put("rows",result),System.currentTimeMillis())}
+  } catch(e:java.io.IOException){
+   if(e is HttpFailure){if(eligible && e.status in listOf(401,403)){rows=emptyList();cachedTime=null;withContext(Dispatchers.IO){cache?.clear()}};throw e}
+   if(!eligible || e !is java.net.UnknownHostException && e !is java.net.ConnectException && e !is java.net.SocketTimeoutException && e !is java.net.NoRouteToHostException) throw e
+   val saved=withContext(Dispatchers.IO){cache?.read(host,role,token)} ?: throw e
+   rows=items(saved.getJSONObject("metrics").getJSONArray("rows"));cachedTime=saved.getLong("time");return
+  }
+  if(staff)options=JSONObject(call("classroom_options"))
+ }
  fun task(action:suspend ()->Unit){if(busy)return;busy=true;msg="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:HttpFailure){msg=when(e.status){401->"Session expired. Sign in again.";403->"Access denied. Check your batch and subject permissions.";400->"Server rejected the request. Check the selected batch, subject and input.";else->"Server request failed (HTTP ${e.status}). Try again."}}catch(e:Exception){msg=safeRequestMessage(e,"Check connection and input.")}finally{busy=false}}}
  LaunchedEffect(Unit){if(!demo)task{refresh()}}
  Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(accent,Color(0xFF174D73))),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(kind,color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text(if(staff) "Create and manage learning content" else "Explore your classroom resources",color=Color.White);Text("${rows.size} Published",color=Color.White,style=MaterialTheme.typography.labelLarge)}
+ cachedTime?.let { time -> Text("Offline copy • Last synced: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))}",color=MaterialTheme.colorScheme.tertiary) }
  if(demo)Text("Demo mode: cloud classroom disabled")
  if(staff&&!demo){
  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Create New",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)

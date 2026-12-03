@@ -8,6 +8,7 @@ import kotlinx.coroutines.*
 import org.json.JSONArray
 
 @Composable fun LinkedPanel(children:Boolean,demo:Boolean,bn:Boolean,api:(String,String?)->String){
+ if(children){ GuardianOverview(demo,bn,api); return }
  fun tr(a:String,b:String)=if(bn)a else b
  var rows by remember { mutableStateOf(JSONArray()) }; var loading by remember { mutableStateOf(true) }; var failed by remember { mutableStateOf(false) }; var reload by remember { mutableIntStateOf(0) }
  LaunchedEffect(children,demo,reload){loading=true;failed=false;try { rows=if(demo) JSONArray(if(children) """[{"name":"Sample Student A","class_name":"VIII","batch":"Morning"},{"name":"Sample Student B","class_name":"VI","batch":"Evening"}]""" else """[{"name":"Morning A","session":"2026","timing":"08:00","subjects":"Mathematics"}]""") else withContext(Dispatchers.IO){JSONArray(api("/rest/v1/rpc/"+(if(children) "my_academy_children" else "my_academy_batches"),"{}"))} } catch(e:CancellationException){throw e} catch(e:Exception){failed=true} finally{loading=false} }

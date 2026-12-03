@@ -1,0 +1,1 @@
+Admin financial analytics: six months of payment-date collections (IST), total loaded collections and outstanding, current-month payment method breakdown, top ten outstanding charges. Existing fee RPC unchanged. Loaded records only; not a complete server-side report. No new SQL. Batch and student-ID grouped reports and attendance PDF deferred. Android build not tested.

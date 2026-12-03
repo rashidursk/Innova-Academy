@@ -42,6 +42,7 @@ import java.time.ZoneId
  OutlinedTextField(studentSearch,{studentSearch=it},label={Text("Search Student Marks")},singleLine=true,modifier=Modifier.fillMaxWidth())
  }
  TextButton(onClick={search="";status="All";batchFilter="";studentSearch=""}){Text("Reset Filters")}
+ if(staff) ExamAnalytics(visible.filter{it.optBoolean("published")})
  Text("Showing ${visible.size} of ${rows.size} Exams")
  if(visible.isEmpty()&&!busy)Text("No Exams Match These Filters")
  visible.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -59,3 +60,36 @@ import java.time.ZoneId
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg)
 }
 @Composable private fun ExamChoice(label:String,items:List<JSONObject>,selected:String,choose:(String)->Unit){var open by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={open=true}){Text("$label: ${items.firstOrNull{it.optString("id")==selected}?.optString("name")?:"Select"}")};DropdownMenu(open,{open=false}){items.forEach{item->DropdownMenuItem(text={Text(item.optString("name"))},onClick={choose(item.getString("id"));open=false})}}}}
+
+@Composable private fun ExamAnalytics(exams:List<JSONObject>){
+ var expanded by remember{mutableStateOf(false)}
+ OutlinedButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()){Text(if(expanded) "Hide Result Analytics" else "Show Result Analytics")}
+ if(!expanded)return
+ val results=remember(exams){exams.mapNotNull{e->
+ val full=e.optInt("full_marks");val roster=e.optJSONArray("roster")?:JSONArray()
+ val marks=(0 until roster.length()).map{roster.getJSONObject(it)}.filter{!it.isNull("marks")&&it.optInt("marks",-1) in 0..full}
+ if(full<=0||marks.isEmpty())null else Triple(e,full,marks)
+ }}
+ ModuleSection("Published Result Analytics","Based on filtered exams and available marks")
+ if(results.isEmpty()){Text("No Published Marks Available");return}
+ val total=results.sumOf{it.third.size};val passed=results.sumOf{(e,_,m)->m.count{it.optInt("marks")>=e.optInt("pass_marks")}}
+ ModuleMetrics(listOf(Triple("Results",total.toString(),ExamAccent),Triple("Passed",passed.toString(),AttendanceAccent),Triple("Failed",(total-passed).toString(),TeacherAccent)))
+ results.groupBy{it.first.optString("subject")}.toSortedMap().forEach{(subject,group)->
+ val obtained=group.sumOf{it.third.sumOf{m->m.optInt("marks").toLong()}};val possible=group.sumOf{it.second.toLong()*it.third.size}
+ val rate=obtained.toDouble()/possible
+ Text("$subject • ${String.format(java.util.Locale.ROOT,"%.1f",rate*100)}%")
+ LinearProgressIndicator(progress={rate.toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
+ }
+ results.forEach{(e,full,marks)->
+ Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+ Text(e.optString("title"),style=MaterialTheme.typography.titleMedium)
+ Text("${e.optString("batch")} • ${e.optString("subject")}")
+ val average=marks.map{it.optInt("marks")}.average()
+ Text("Highest: ${marks.maxOf{it.optInt("marks")}} / $full • Average: ${String.format(java.util.Locale.ROOT,"%.1f",average)}")
+ Text("Below Pass Marks: ${marks.count{it.optInt("marks")<e.optInt("pass_marks")}}")
+ Text("Merit List • Top 10 Available Results",style=MaterialTheme.typography.titleSmall)
+ val sorted=marks.sortedByDescending{it.optInt("marks")}
+ sorted.take(10).forEach{m->val rank=1+sorted.count{it.optInt("marks")>m.optInt("marks")};Text("$rank. ${m.optString("name")} — ${m.optInt("marks")} / $full")}
+ }}
+ }
+}

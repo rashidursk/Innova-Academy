@@ -1,0 +1,1 @@
+Premium UI: branded header, Material typography and shapes, dark surfaces, gradient banners, persistent navigation labels, module empty state and comfortable layout across module list. No SQL or signing changes. Compilation/device testing pending. No full translation audit.

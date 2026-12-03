@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
@@ -45,6 +46,8 @@ class MainActivity : ComponentActivity() {
   var accessToken by remember { mutableStateOf("") }
   val vault = remember { SessionVault(this) }
   val dashboardCache = remember { DashboardCache(this) }
+  val routineCache = remember { DashboardCache(this, "routine") }
+  val notesCache = remember { DashboardCache(this, "notes") }
   var restoring by remember { mutableStateOf(true) }
   var refreshWarning by remember { mutableStateOf("") }
   LaunchedEffect(role, demo, accessToken) {
@@ -74,11 +77,11 @@ class MainActivity : ComponentActivity() {
       if(nextRole !in listOf("admin","teacher","student","guardian")) throw SessionRejected()
       Pair(token,nextRole)
      }
-     if(role != updated.second) { selected=""; dashboardCache.clear() }
+     if(role != updated.second) { selected=""; dashboardCache.clear(); routineCache.clear(); notesCache.clear() }
      role=updated.second; accessToken=updated.first; refreshWarning=""
      break
     } catch(ex: kotlinx.coroutines.CancellationException) { throw ex }
-      catch(ex: SessionRejected) { vault.clear(); dashboardCache.clear(); accessToken=""; role=""; selected=""; refreshWarning=""; error="Session ended. Please sign in again."; break }
+      catch(ex: SessionRejected) { vault.clear(); dashboardCache.clear(); routineCache.clear(); notesCache.clear(); accessToken=""; role=""; selected=""; refreshWarning=""; error="Session ended. Please sign in again."; break }
       catch(ex: Exception) { refreshWarning="Session refresh unavailable. Retrying…"; kotlinx.coroutines.delay(retryDelay); retryDelay=(retryDelay*2).coerceAtMost(240000L) }
    }
   }
@@ -100,7 +103,7 @@ class MainActivity : ComponentActivity() {
       Triple(token,profile,auth.getJSONObject("user").optString("email"))
      }
      accessToken=result.first; role=result.second; email=result.third
-    } catch(ex: kotlinx.coroutines.CancellationException) { throw ex } catch(ex: Exception) { if(ex is SessionRejected || (ex is HttpFailure && ex.status in listOf(400,401,403))) vault.clear(); dashboardCache.clear(); error="Session unavailable. Please sign in again or reopen the app to retry." }
+    } catch(ex: kotlinx.coroutines.CancellationException) { throw ex } catch(ex: Exception) { if(ex is SessionRejected || (ex is HttpFailure && ex.status in listOf(400,401,403))) vault.clear(); dashboardCache.clear(); routineCache.clear(); notesCache.clear(); error="Session unavailable. Please sign in again or reopen the app to retry." }
    }
    restoring=false
   }
@@ -126,11 +129,11 @@ class MainActivity : ComponentActivity() {
   val dark = theme=="Dark" || (theme=="System" && isSystemInDarkTheme())
   val view=LocalView.current
   SideEffect { WindowCompat.getInsetsController(window,view).isAppearanceLightStatusBars=!dark; WindowCompat.getInsetsController(window,view).isAppearanceLightNavigationBars=!dark }
-  MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=palette.dark,onPrimary=Color(0xFF102018),primaryContainer=palette.primary,onPrimaryContainer=Color.White,secondaryContainer=Color(0xFF303C38)) else lightColorScheme(primary=palette.primary,onPrimary=Color.White,primaryContainer=palette.light,onPrimaryContainer=Color(0xFF17231E),secondaryContainer=palette.light,background=Color(0xFFF7FAF8),surface=Color(0xFFF7FAF8))) {
+  MaterialTheme(typography=Typography(titleMedium=androidx.compose.ui.text.TextStyle(fontSize=16.sp,lineHeight=23.sp,fontWeight=FontWeight.SemiBold),bodyMedium=androidx.compose.ui.text.TextStyle(fontSize=14.sp,lineHeight=21.sp),labelSmall=androidx.compose.ui.text.TextStyle(fontSize=11.sp,lineHeight=16.sp)), shapes=Shapes(small=RoundedCornerShape(10.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(22.dp)), colorScheme=if(dark) darkColorScheme(primary=palette.dark,onPrimary=Color(0xFF102018),primaryContainer=palette.primary,onPrimaryContainer=Color.White,secondaryContainer=Color(0xFF303C38),background=Color(0xFF101715),surface=Color(0xFF141C19)) else lightColorScheme(primary=palette.primary,onPrimary=Color.White,primaryContainer=palette.light,onPrimaryContainer=Color(0xFF17231E),secondaryContainer=palette.light,background=Color(0xFFF7FAF8),surface=Color(0xFFF7FAF8),surfaceContainer=Color(0xFFEAF1ED))) {
    Surface(modifier=Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding()) {
     key(role,selected,tab) { Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=16.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){ Text("INNOVA ACADEMY",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.CenterVertically)); TextButton(onClick={bn=!bn}){Text(if(bn) "EN" else "বাংলা")} }
-    if(role.isEmpty()) Text("Learn Today, Lead Tomorrow",style=MaterialTheme.typography.bodyMedium)
+    Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){ Box(Modifier.size(40.dp).background(Brush.linearGradient(listOf(palette.primary,palette.end)),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(Icons.Filled.School,null,tint=Color.White,modifier=Modifier.size(24.dp))}; Column(Modifier.weight(1f)){Text("INNOVA ACADEMY",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Learn Today, Lead Tomorrow",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}; TextButton(onClick={bn=!bn}){Text(if(bn) "EN" else "বাংলা")} }
+    
     if(role.isEmpty() && config || tab=="Profile") Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("System","Light","Dark").forEach { t -> FilterChip(selected=theme==t,onClick={theme=t},label={Text(t)}) } }
     if(confirmExit) AlertDialog(onDismissRequest={confirmExit=false},title={Text(tr("অ্যাপ বন্ধ করবেন?","Exit App?"))},text={Text(tr("আপনি কি অ্যাপ থেকে বের হতে চান?","Do you want to close INNOVA ACADEMY?"))},confirmButton={TextButton(onClick={finish()}){Text(tr("বের হন","Exit"))}},dismissButton={TextButton(onClick={confirmExit=false}){Text(tr("বাতিল","Cancel"))}})
     if(about) AlertDialog(onDismissRequest={about=false},title={Text("INNOVA ACADEMY")},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF075985),Color(0xFF006B54))),RoundedCornerShape(20.dp)).padding(20.dp)){Column{Icon(Icons.Filled.School,null,tint=Color.White,modifier=Modifier.size(40.dp));Text("INNOVA ACADEMY",color=Color.White,fontWeight=FontWeight.Bold);Text("Version ${BuildConfig.VERSION_NAME}",color=Color.White)}};Text("Coaching Management & Learning Platform");HorizontalDivider();Text("Developed by MR VisionTech",fontWeight=FontWeight.Bold);Text("Learn Today, Lead Tomorrow")}},confirmButton={TextButton(onClick={about=false}){Text("OK")}})
@@ -172,7 +175,7 @@ class MainActivity : ComponentActivity() {
      if(selected.isEmpty() && tab!="Profile" && tab!="Notices") {
      Text(if(tab=="Home") label(role).replaceFirstChar{it.uppercase()}+tr(" ড্যাশবোর্ড"," Dashboard") else tr("সকল মডিউল","All Modules"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
      if(tab=="Home") {
-      if(showWelcome) Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(palette.primary,palette.end)),RoundedCornerShape(20.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+      if(showWelcome) Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(palette.primary,palette.end)),RoundedCornerShape(26.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
        Icon(moduleIcon(when(role){"admin"->"Accounts";"teacher"->"Teachers";"guardian"->"Guardians";else->"Students"}),null,tint=Color.White,modifier=Modifier.size(32.dp))
        Text(tr("স্বাগতম","Welcome Back"),color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
        Text(if(demo) tr("নমুনা মোড • বাস্তব তথ্য নয়","Demo Mode • No Real Data") else email,color=Color.White)
@@ -185,8 +188,8 @@ class MainActivity : ComponentActivity() {
 
      if(tab=="Modules") OutlinedTextField(moduleSearch,{moduleSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text(tr("মডিউল খুঁজুন","Search Modules"))},leadingIcon={Icon(Icons.Filled.Search,null)},trailingIcon={if(moduleSearch.isNotEmpty()) IconButton(onClick={moduleSearch=""}){Icon(Icons.Filled.Close,"Clear Search")}})
      val visible=if(tab=="Home") quick else menus[role].orEmpty().filter{it.contains(moduleSearch.trim(),true)||label(it).contains(moduleSearch.trim(),true)}
-     if(visible.isEmpty()) Text(if(tab=="Home") tr("প্রোফাইল থেকে দ্রুত কাজ নির্বাচন করুন","Choose Quick Actions in Profile") else tr("কোনো মডিউল পাওয়া যায়নি","No Matching Modules"))
-     visible.chunked(if(tab=="Home" && dashboardLayout=="Comfortable") 1 else 2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) { pair.forEach { m -> Card(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=if(tab=="Home" && dashboardLayout=="Comfortable") 88.dp else 72.dp),colors=CardDefaults.cardColors(containerColor=moduleAccent(m).copy(alpha=if(dark) 0.23f else 0.10f),contentColor=MaterialTheme.colorScheme.onSurface)){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.size(36.dp).background(moduleAccent(m),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(moduleIcon(m),null,tint=Color.White,modifier=Modifier.size(24.dp))};Text(label(m),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))}} }; if(pair.size==1 && !(tab=="Home" && dashboardLayout=="Comfortable")) Spacer(Modifier.weight(1f)) } }
+     if(visible.isEmpty()) AcademyStatus(tr("কোনো মডিউল নেই","No Modules"),if(tab=="Home") tr("প্রোফাইল থেকে দ্রুত কাজ নির্বাচন করুন","Choose Quick Actions in Profile") else tr("অন্য শব্দ দিয়ে খুঁজুন","Try Another Search"),false)
+     visible.chunked(if(dashboardLayout=="Comfortable") 1 else 2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) { pair.forEach { m -> Card(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=if(dashboardLayout=="Comfortable") 80.dp else 72.dp),colors=CardDefaults.cardColors(containerColor=moduleAccent(m).copy(alpha=if(dark) 0.23f else 0.10f),contentColor=MaterialTheme.colorScheme.onSurface)){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.size(36.dp).background(moduleAccent(m),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(moduleIcon(m),null,tint=Color.White,modifier=Modifier.size(24.dp))};Text(label(m),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))}} }; if(pair.size==1 && dashboardLayout!="Comfortable") Spacer(Modifier.weight(1f)) } }
      if(tab=="Home") OutlinedButton(onClick={tab="Modules"},modifier=Modifier.fillMaxWidth()){Text(tr("সকল মডিউল দেখুন","View All Modules"))}
 
      }
@@ -201,7 +204,7 @@ class MainActivity : ComponentActivity() {
      else if(role=="admin" && selected in listOf("Classes","Subjects","Batches")) key(selected) { AcademicPanel(selected,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
      else if(selected in listOf("Attendance","Attendance Entry")) key(selected) { AttendancePanel(selected=="Attendance Entry",demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
      else if((role=="teacher" && selected=="My Batches") || (role=="guardian" && selected=="My Children")) LinkedPanel(role=="guardian",demo,bn) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
-     else if(selected=="Class Routine") RoutinePanel(role=="admin",demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
+     else if(selected=="Class Routine") RoutinePanel(role=="admin",demo,{selected=""},routineCache,endpoint.trim().trimEnd('/'),role,accessToken) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
      else if(role=="admin" && selected=="ID Cards") IdCardPanel(demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
      else if(selected=="Document Library") MaterialsPanel(role,demo,endpoint,key,accessToken) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
      else if(selected=="Notices") NoticePanel(role,demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
@@ -215,17 +218,17 @@ class MainActivity : ComponentActivity() {
          FilterChip(selected=materialTab==0,onClick={materialTab=0},label={Text("Notes")})
          FilterChip(selected=materialTab==1,onClick={materialTab=1},label={Text("Documents / Upload")})
        }
-       if(materialTab==0) ClassroomPanel(selected,role,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
+       if(materialTab==0) ClassroomPanel(selected,role,demo,{selected=""},notesCache,endpoint.trim().trimEnd('/'),accessToken) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
        else MaterialsPanel(role,demo,endpoint,key,accessToken) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
-     } else ClassroomPanel(selected,role,demo,{selected=""}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
+     } else ClassroomPanel(selected,role,demo,{selected=""},notesCache,endpoint.trim().trimEnd('/'),accessToken) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) } }
      else if(selected.isNotEmpty()) AlertDialog(onDismissRequest={selected=""},title={Text(selected)},text={Text(tr("এই মডিউল পরবর্তী সংস্করণে যুক্ত হবে।","This module is planned for a later release."))},confirmButton={TextButton(onClick={selected=""}){Text("OK")}})
      if(selected.isEmpty() && tab=="Notices") NoticePanel(role,demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
      if(selected.isEmpty() && tab=="Profile") DashboardPreferencesPanel(bn,paletteName,{paletteName=it},dashboardLayout,{dashboardLayout=it},theme,{theme=it},showActivity,{showActivity=it},showWelcome,{showWelcome=it},quickOptions,quick,{quick=it},{label(it)},{paletteName="Emerald";dashboardLayout="Compact";showActivity=true;showWelcome=true;quick=defaultQuick})
-     if(selected.isEmpty() && tab=="Profile") { Text(tr("প্রোফাইল ও সেটিংস","Profile & Settings"),style=MaterialTheme.typography.headlineSmall); OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Icon(Icons.Filled.AccountCircle,null,modifier=Modifier.size(48.dp));Text(if(demo) tr("নমুনা অ্যাকাউন্ট","Demo Account") else email);Text(label(role))}}; Text(tr("ভাষা","Language")); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(bn,{bn=true},{Text("বাংলা")});FilterChip(!bn,{bn=false},{Text("English")})}; Text(tr("নিরাপত্তা","Security")); Text(tr("পাসওয়ার্ড রিসেট করতে লগ আউট করে Forgot password ব্যবহার করুন।","To reset your password, sign out and use Forgot password.")); OutlinedButton(onClick={if(!demo){val host=endpoint.trim().trimEnd('/');val api=key.trim();val token=accessToken;vault.clear(); dashboardCache.clear();thread { runCatching { request("$host/auth/v1/logout?scope=local",api,token,"{}") } }};role="";selected="";demo=false;password="";accessToken="";tab="Home"}){Text(tr("লগ আউট","Sign Out"))}
+     if(selected.isEmpty() && tab=="Profile") { Text(tr("প্রোফাইল ও সেটিংস","Profile & Settings"),style=MaterialTheme.typography.headlineSmall); OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Icon(Icons.Filled.AccountCircle,null,modifier=Modifier.size(48.dp));Text(if(demo) tr("নমুনা অ্যাকাউন্ট","Demo Account") else email);Text(label(role))}}; Text(tr("ভাষা","Language")); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(bn,{bn=true},{Text("বাংলা")});FilterChip(!bn,{bn=false},{Text("English")})}; Text(tr("নিরাপত্তা","Security")); Text(tr("পাসওয়ার্ড রিসেট করতে লগ আউট করে Forgot password ব্যবহার করুন।","To reset your password, sign out and use Forgot password.")); OutlinedButton(onClick={if(!demo){val host=endpoint.trim().trimEnd('/');val api=key.trim();val token=accessToken;vault.clear(); dashboardCache.clear(); routineCache.clear(); notesCache.clear();thread { runCatching { request("$host/auth/v1/logout?scope=local",api,token,"{}") } }};role="";selected="";demo=false;password="";accessToken="";tab="Home"}){Text(tr("লগ আউট","Sign Out"))}
      }
     }; if(role.isEmpty() || tab=="Profile") { HorizontalDivider();TextButton(onClick={about=true}){Text("About • MR VisionTech • v${BuildConfig.VERSION_NAME}")} }
    } }
-   if(role.isNotEmpty() && selected.isEmpty()) NavigationBar(tonalElevation=3.dp) { listOf("Home","Modules","Notices","Profile").forEach { item -> NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Icon(moduleIcon(item),null)},label={Text(label(item),style=MaterialTheme.typography.labelSmall)},alwaysShowLabel=false) } }
+   if(role.isNotEmpty() && selected.isEmpty()) NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer,tonalElevation=0.dp) { listOf("Home","Modules","Notices","Profile").forEach { item -> NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Icon(moduleIcon(item),null)},label={Text(label(item),style=MaterialTheme.typography.labelSmall)},alwaysShowLabel=true) } }
    } }
   }
  }
@@ -246,7 +249,7 @@ class MainActivity : ComponentActivity() {
   val target=URL(url)
   require(target.protocol=="https" && target.host.matches(Regex("[a-zA-Z0-9-]+\\.supabase\\.co")) && target.userInfo==null && target.port==-1)
   val c=target.openConnection() as HttpsURLConnection
-  try { c.instanceFollowRedirects=false;c.useCaches=false;c.connectTimeout=15000;c.readTimeout=20000;c.setRequestProperty("Cache-Control","no-store");c.setRequestProperty("apikey",key);if(token!=null)c.setRequestProperty("Authorization","Bearer $token");if(body!=null){c.requestMethod=method;c.doOutput=true;c.setRequestProperty("Content-Type","application/json");c.outputStream.use{it.write(body.toByteArray())}};val status=c.responseCode;if(status !in 200..299) throw HttpFailure(status);return c.inputStream.bufferedReader().use{it.readText()} } finally {c.disconnect()}
+  try { c.instanceFollowRedirects=false;c.useCaches=false;c.connectTimeout=15000;c.readTimeout=20000;c.setRequestProperty("Cache-Control","no-store");c.setRequestProperty("apikey",key);if(token!=null)c.setRequestProperty("Authorization","Bearer $token");if(body!=null){c.requestMethod=method;c.doOutput=true;c.setRequestProperty("Content-Type","application/json");c.outputStream.use{it.write(body.toByteArray())}};val status=c.responseCode;if(status !in 200..299) throw HttpFailure(status);return c.inputStream.use { readBoundedBytes(it, 8 * 1024 * 1024).toString(Charsets.UTF_8) } } finally {c.disconnect()}
  }
 }
 

@@ -1,0 +1,2 @@
+# v1.8.1
+Run student_overview_migration.sql (if pending), then teacher_overview_migration.sql. Admin-only read RPC. Active batch/subject assignments and distinct active students, non-cancelled weekly routine slots, attendance rows last updated by teacher, linked profile active status. Directory pagination is client-side (25). Existing records and signing untouched. Build and live SQL tests pending.

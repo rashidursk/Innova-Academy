@@ -18,6 +18,7 @@ import java.math.BigDecimal
  var search by remember{mutableStateOf("")}; var monthFilter by remember{mutableStateOf("")}; var statusFilter by remember{mutableStateOf("All")}; var kindFilter by remember{mutableStateOf("All")}; var confirmPayment by remember{mutableStateOf<JSONObject?>(null)}
  var historyMode by remember{mutableStateOf(false)}; var historyMonth by remember{mutableStateOf("")}; var historyMethod by remember{mutableStateOf("All")}; var receiptSearch by remember{mutableStateOf("")}; var sortDue by remember{mutableStateOf(false)}; var dueOnly by remember{mutableStateOf(false)}
  var historySort by remember{mutableStateOf("Newest First")}
+ var analytics by remember{mutableStateOf(false)}
  fun paymentInstant(p:JSONObject)=runCatching{OffsetDateTime.parse(p.optString("date")).toInstant()}.getOrNull()
  fun paymentMonth(p:JSONObject)=paymentInstant(p)?.atZone(ZoneId.of("Asia/Kolkata"))?.let{YearMonth.from(it).toString()}
  fun money(r:JSONObject,k:String)=r.optString(k,"0").toBigDecimalOrNull()?:BigDecimal.ZERO
@@ -36,6 +37,29 @@ import java.math.BigDecimal
  val historyMatches=rows.flatMap{r->items(r.optJSONArray("payments")?:JSONArray()).map{p->r to p}}.filter{(r,p)->(historyMonth.isBlank()||paymentMonth(p)==historyMonth.trim())&&(historyMethod=="All"||p.optString("method")==historyMethod)&& (r.optString("name").contains(receiptSearch.trim(),true)||p.optString("receipt").contains(receiptSearch.trim(),true))}.let{it}
  val history=when(historySort){"Oldest First"->historyMatches.sortedBy{paymentInstant(it.second)?:Instant.MIN};"Highest Amount"->historyMatches.sortedByDescending{money(it.second,"amount")};"Student Name"->historyMatches.sortedBy{it.first.optString("name").lowercase()};else->historyMatches.sortedByDescending{paymentInstant(it.second)?:Instant.MIN}}
  Row{TextButton(onClick={historyMode=false}){Text(if(!historyMode)"• Fee Ledger" else "Fee Ledger")};TextButton(enabled=pending==null&&charge.isEmpty()&&!busy,onClick={historyMode=true}){Text(if(historyMode)"• Payment History" else "Payment History")}}
+ if(admin){TextButton(enabled=!busy,onClick={analytics=!analytics}){Text(if(analytics) "Hide Financial Analytics" else "Financial Analytics")}}
+ if(admin&&analytics){
+ val allPayments=rows.flatMap{r->items(r.optJSONArray("payments")?:JSONArray())}
+ val current=YearMonth.now(ZoneId.of("Asia/Kolkata"))
+ val months=(0L..5L).map{current.minusMonths(it).toString()}.reversed()
+ val monthly=months.map{m->m to allPayments.filter{paymentMonth(it)==m}.fold(BigDecimal.ZERO){a,p->a+money(p,"amount")}}
+ val peak=monthly.maxOfOrNull{it.second}?:BigDecimal.ZERO
+ Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Text("Financial Analytics",style=MaterialTheme.typography.titleLarge)
+ Text("Loaded Records • Payment Dates in IST",style=MaterialTheme.typography.bodySmall)
+ ModuleMetrics(listOf(Triple("Total Collection","₹${allPayments.fold(BigDecimal.ZERO){a,p->a+money(p,"amount")}}",AttendanceAccent),Triple("Outstanding","₹${rows.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}}",FeeAccent)))
+ Text("Last Six Months",style=MaterialTheme.typography.titleMedium)
+ monthly.forEach{(m,total)->
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(m);Text("₹$total")}
+ LinearProgressIndicator(progress={if(peak.signum()>0)(total.toDouble()/peak.toDouble()).toFloat().coerceIn(0f,1f) else 0f},modifier=Modifier.fillMaxWidth())
+ }
+ Text("Payment Methods • This Month",style=MaterialTheme.typography.titleMedium)
+ val thisMonth=allPayments.filter{paymentMonth(it)==current.toString()}
+ listOf("Cash","UPI","Bank").forEach{m->val matching=thisMonth.filter{it.optString("method")==m};Text("$m: ₹${matching.fold(BigDecimal.ZERO){a,p->a+money(p,"amount")}} (${matching.size} Payments)")}
+ Text("Highest Outstanding Charges",style=MaterialTheme.typography.titleMedium)
+ rows.filter{money(it,"due")>BigDecimal.ZERO}.sortedByDescending{money(it,"due")}.take(10).forEach{r->Text("${r.optString("name")} • ${r.optString("period")} • ₹${money(r,"due")}")}
+ }}
+ }
  if(historyMode){
  Text("Payment History",style=MaterialTheme.typography.titleMedium)
  OutlinedTextField(receiptSearch,{receiptSearch=it},label={Text("Student or Receipt Number")},singleLine=true,modifier=Modifier.fillMaxWidth())

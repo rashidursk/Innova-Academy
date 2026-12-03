@@ -1,0 +1,1 @@
+Published exam analytics for staff using existing filtered exam_list response. Subject percentages weighted by full marks; per-exam top 10 with shared ranks for ties. No new SQL. Existing pending migrations remain required. No Android compilation performed.

@@ -1,0 +1,1 @@
+Local opt-in Activity Center refresh notification. Generic text only, no student data. Android 13 permission requested on enable. Device-wide preference, no background polling, no FCM, no new SQL. Build and device tests pending.
