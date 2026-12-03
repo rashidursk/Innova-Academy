@@ -1,69 +1,42 @@
-name: Android APK
-on: [workflow_dispatch, push]
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install required Android SDK packages
-        shell: bash
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$SDKMANAGER" ]]; then
-            SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)
-          fi
-          test -x "$SDKMANAGER"
-          (set +o pipefail; yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses)
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Verify academy configuration
-        shell: bash
-        env:
-          INNOVA_PUBLIC_KEY: ${{ secrets.INNOVA_PUBLIC_KEY }}
-        run: |
-          [[ "$INNOVA_PUBLIC_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]] || { echo "Missing or invalid INNOVA_PUBLIC_KEY"; exit 1; }
-      - run: gradle assembleDebug lintDebug --stacktrace
-        env:
-          INNOVA_PUBLIC_KEY: ${{ secrets.INNOVA_PUBLIC_KEY }}
-      - name: Permanently sign APK
-        shell: bash
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
-        run: |
-          set -euo pipefail
-          for var in KEYSTORE_BASE64 KS_PASS KEY_ALIAS KEY_PASS CERT_SHA256; do
-            if [[ -z "${!var}" ]]; then echo "Missing signing secret: $var"; exit 1; fi
-          done
-          umask 077
-          KS=$(mktemp "$RUNNER_TEMP/innova.XXXXXX")
-          trap 'rm -f "$KS"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KS"
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
-          mkdir -p signed
-          "$SIGNER" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out signed/INNOVA-ACADEMY-v2.2.1.apk app/build/outputs/apk/debug/app-debug.apk
-          actual=$("$SIGNER" verify --verbose --print-certs signed/INNOVA-ACADEMY-v2.2.1.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          expected=$(printf '%s' "$CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
-          [[ "$actual" == "$expected" ]] || { echo 'Signing certificate mismatch'; exit 1; }
-      - uses: actions/upload-artifact@v4
+
+      - name: Build APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: INNOVA-ACADEMY-v2.2.1-signed
-          path: signed/*.apk
+          name: MR-Smart-Notes-v4.0.2-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: lint-reports
-          path: app/build/reports/
-          if-no-files-found: ignore
