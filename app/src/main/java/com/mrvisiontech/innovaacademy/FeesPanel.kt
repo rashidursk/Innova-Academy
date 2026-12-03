@@ -20,11 +20,11 @@ import java.math.BigDecimal
  var historySort by remember{mutableStateOf("Newest First")}
  val context=androidx.compose.ui.platform.LocalContext.current
  var pastDueOnly by remember{mutableStateOf(false)}
+ fun money(r:JSONObject,k:String)=r.optString(k,"0").toBigDecimalOrNull()?:BigDecimal.ZERO
  fun pastDue(r:JSONObject)=money(r,"due")>BigDecimal.ZERO && runCatching{YearMonth.parse(r.optString("period").take(7))<YearMonth.now(ZoneId.of("Asia/Kolkata"))}.getOrDefault(false)
  var analytics by remember{mutableStateOf(false)}
  fun paymentInstant(p:JSONObject)=runCatching{OffsetDateTime.parse(p.optString("date")).toInstant()}.getOrNull()
  fun paymentMonth(p:JSONObject)=paymentInstant(p)?.atZone(ZoneId.of("Asia/Kolkata"))?.let{YearMonth.from(it).toString()}
- fun money(r:JSONObject,k:String)=r.optString(k,"0").toBigDecimalOrNull()?:BigDecimal.ZERO
  fun status(r:JSONObject)=when{money(r,"due")<=BigDecimal.ZERO->"Paid";money(r,"paid")>BigDecimal.ZERO->"Partial";else->"Unpaid"}
  fun items(a:JSONArray)= (0 until a.length()).map{a.getJSONObject(it)}
  suspend fun call(n:String,d:JSONObject=JSONObject())=withContext(Dispatchers.IO){api("/rest/v1/rpc/$n",d.toString())}

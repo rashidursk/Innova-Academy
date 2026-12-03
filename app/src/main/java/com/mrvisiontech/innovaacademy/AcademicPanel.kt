@@ -79,7 +79,7 @@ fun AcademicPanel(kind:String,demo:Boolean,close:()->Unit,api:(String,String?)->
  if(kind=="Batches") TextButton(enabled=!busy,onClick={
  editing="";classId=r.optString("class_id");fields.forEachIndexed{i,f->values[i]=if(f=="session") "" else r.optString(f)};active=true;form=true
  }){Text("Copy to New Session")}
- }}}}
+ }}}
  }
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(status.isNotBlank())Text(status);OutlinedButton(enabled=!busy,onClick={if(form)discard=true else close()}){Text("Close")}
 }
