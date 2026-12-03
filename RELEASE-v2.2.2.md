@@ -1,0 +1,1 @@
+Branding update: original supplied artwork, launcher and splash, login, header, About, ID cards and shared PDF headers. Innova palette defaults for new installs; existing selections retained. No SQL changes. Android build and visual tests pending.

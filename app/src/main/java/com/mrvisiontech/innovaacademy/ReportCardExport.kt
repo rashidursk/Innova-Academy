@@ -38,14 +38,14 @@ private fun snapshot(rows:List<JSONObject>,student:JSONObject,batch:String,demo:
  }.sortedWith(compareBy<ReportEntry>{it.day}.thenBy{it.subject}.thenBy{it.title})
  return ReportSnapshot(student.optString("name"),batch,entries,demo,LocalDate.now(ZoneId.of("Asia/Kolkata")).toString())
 }
-private fun drawReport(c:Canvas,r:ReportSnapshot,entries:List<ReportEntry>,page:Int,total:Int){
+private fun drawReport(context:android.content.Context,c:Canvas,r:ReportSnapshot,entries:List<ReportEntry>,page:Int,total:Int){
  val p=Paint(Paint.ANTI_ALIAS_FLAG);val green=Color.rgb(0,92,75);val ink=Color.rgb(25,42,46);val muted=Color.rgb(77,94,99);val pale=Color.rgb(237,247,244)
  fun rect(x:Float,y:Float,w:Float,h:Float,color:Int){p.color=color;c.drawRect(x,y,x+w,y+h,p)}
  fun text(s:String,x:Float,y:Float,size:Float,width:Float=531f,color:Int=ink,bold:Boolean=false){
   p.color=color;p.typeface=if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT;p.textSize=size
   val clean=s.replace('\n',' ').replace('\r',' ');p.textSize=size*minOf(1f,width/p.measureText(clean).coerceAtLeast(1f));c.drawText(clean,x,y,p)
  }
- c.drawColor(Color.WHITE);DocumentStyle.header(c,if(r.demo) "SAMPLE REPORT CARD - DEMO" else "ACADEMIC REPORT CARD",104f,Color.rgb(81,69,181))
+ c.drawColor(Color.WHITE);DocumentStyle.header(context,c,if(r.demo) "SAMPLE REPORT CARD - DEMO" else "ACADEMIC REPORT CARD",104f,Color.rgb(81,69,181))
  text("Student: ${r.name}",32f,135f,16f,bold=true);text("Batch: ${r.batch}",32f,158f,13f);text("Generated: ${r.date} (IST)",32f,181f,11f,color=muted)
  text("Published results available in this session: ${r.entries.size}",32f,202f,11f,color=muted)
  rect(32f,216f,531f,30f,green)
@@ -65,7 +65,7 @@ private fun drawReport(c:Canvas,r:ReportSnapshot,entries:List<ReportEntry>,page:
  val launcher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->
   val r=pending;pending=null
   if(uri!=null&&r!=null){busy=true;status="";saved=null;scope.launch{
-   try{withContext(Dispatchers.IO){val doc=PdfDocument();try{val pages=r.entries.chunked(10);pages.forEachIndexed{i,entries->val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,i+1).create());drawReport(page.canvas,r,entries,i+1,pages.size);doc.finishPage(page)};ctx.contentResolver.openOutputStream(uri,"w")?.use{doc.writeTo(it)}?:error("No output stream")}finally{doc.close()}};saved=uri;status="Report Card PDF Saved"}
+   try{withContext(Dispatchers.IO){val doc=PdfDocument();try{val pages=r.entries.chunked(10);pages.forEachIndexed{i,entries->val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,i+1).create());drawReport(ctx,page.canvas,r,entries,i+1,pages.size);doc.finishPage(page)};ctx.contentResolver.openOutputStream(uri,"w")?.use{doc.writeTo(it)}?:error("No output stream")}finally{doc.close()}};saved=uri;status="Report Card PDF Saved"}
    catch(e:CancellationException){throw e}catch(e:Exception){status="Report export failed. Try again."}finally{busy=false}
   }}
  }

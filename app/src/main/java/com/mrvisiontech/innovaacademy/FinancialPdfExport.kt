@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.*
 
 private data class FinancialSnapshot(val title:String,val summary:List<String>,val records:List<String>,val financial:Boolean,val recordLabel:String)
-private fun writeFinancial(doc:PdfDocument,s:FinancialSnapshot){
+private fun writeFinancial(context:android.content.Context,doc:PdfDocument,s:FinancialSnapshot){
  val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=11f;color=DocumentStyle.ink}
  fun wrap(value:String):List<String>{
   val out=mutableListOf<String>();var remaining=value.replace('\n',' ').replace('\r',' ')
@@ -25,7 +25,7 @@ private fun writeFinancial(doc:PdfDocument,s:FinancialSnapshot){
  val pages=lines.chunked(38)
  pages.forEachIndexed{i,part->
   val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,i+1).create());val c=page.canvas
-  c.drawColor(Color.WHITE);DocumentStyle.header(c,s.title.uppercase(),104f)
+  c.drawColor(Color.WHITE);DocumentStyle.header(context,c,s.title.uppercase(),104f)
   part.forEachIndexed{j,line->c.drawText(line,40f,132f+j*17f,paint)}
   DocumentStyle.footer(c,"${i+1} / ${pages.size}");doc.finishPage(page)
  }
@@ -37,7 +37,7 @@ private fun writeFinancial(doc:PdfDocument,s:FinancialSnapshot){
  val launcher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->
   val snapshot=pending;pending=null
   if(uri!=null&&snapshot!=null){busy=true;saved=null;message="";scope.launch{
-   try{withContext(Dispatchers.IO){val doc=PdfDocument();try{writeFinancial(doc,snapshot);ctx.contentResolver.openOutputStream(uri,"w")?.use{doc.writeTo(it)}?:error("No output stream")}finally{doc.close()}};saved=uri;message="PDF saved"}
+   try{withContext(Dispatchers.IO){val doc=PdfDocument();try{writeFinancial(ctx,doc,snapshot);ctx.contentResolver.openOutputStream(uri,"w")?.use{doc.writeTo(it)}?:error("No output stream")}finally{doc.close()}};saved=uri;message="PDF saved"}
    catch(e:CancellationException){throw e}catch(e:Exception){message="PDF export failed"}finally{busy=false}
   }}
  }

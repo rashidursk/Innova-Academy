@@ -7,13 +7,14 @@ internal object DocumentStyle {
  val teal = Color.rgb(0,107,84)
  val ink = Color.rgb(25,42,46)
  val muted = Color.rgb(77,94,99)
- fun header(c:Canvas, subtitle:String, height:Float, accent:Int=teal){
+ fun header(context:android.content.Context,c:Canvas, subtitle:String, height:Float, accent:Int=teal){
   val p=Paint(Paint.ANTI_ALIAS_FLAG)
   p.shader=LinearGradient(0f,0f,595f,height,navy,accent,Shader.TileMode.CLAMP)
   c.drawRect(0f,0f,595f,height,p);p.shader=null
   p.color=Color.WHITE;p.typeface=Typeface.DEFAULT_BOLD;p.textSize=25f
   c.drawText("INNOVA ACADEMY",32f,43f,p)
   p.typeface=Typeface.DEFAULT;p.textSize=14f;c.drawText(subtitle,32f,75f,p)
+  drawAcademyBrand(context,c,487f,12f,80f)
   p.color=Color.rgb(242,190,85);c.drawRect(32f,height-12f,100f,height-8f,p)
  }
  fun footer(c:Canvas,page:String){

@@ -22,7 +22,7 @@ import java.util.Locale
  val doc=PdfDocument();try{val pages=snapshot.second.chunked(14);pages.forEachIndexed{i,records->
  val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,i+1).create());val c=page.canvas;val p=Paint(Paint.ANTI_ALIAS_FLAG)
  fun line(s:String,x:Float,y:Float,size:Float,width:Float=531f){p.color=DocumentStyle.ink;p.textSize=size;val clean=s.replace('\n',' ').replace('\r',' ');p.textSize=size*minOf(1f,width/p.measureText(clean).coerceAtLeast(1f));c.drawText(clean,x,y,p)}
- c.drawColor(Color.WHITE);DocumentStyle.header(c,"MCQ PERFORMANCE REPORT",104f)
+ c.drawColor(Color.WHITE);DocumentStyle.header(ctx,c,"MCQ PERFORMANCE REPORT",104f)
  line("Student: ${snapshot.first}",32f,135f,16f);line("Published results: ${snapshot.second.size} | Average: ${String.format(Locale.ROOT,"%.1f%%",snapshot.second.map{it.third}.average())}",32f,160f,13f)
  records.forEachIndexed{j,r->val y=195f+j*40f;line(r.second,32f,y,13f,400f);line(r.first,32f,y+15f,10f,400f);line(String.format(Locale.ROOT,"%.1f%%",r.third),470f,y,13f,90f)}
  line("Visible published MCQ results only; not a complete academic transcript.",32f,775f,10f);DocumentStyle.footer(c,"${i+1} / ${pages.size}");doc.finishPage(page)

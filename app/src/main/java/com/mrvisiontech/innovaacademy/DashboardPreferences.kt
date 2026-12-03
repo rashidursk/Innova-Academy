@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 
 internal data class DashboardPalette(val name:String,val bn:String,val primary:Color,val light:Color,val dark:Color,val end:Color)
 internal val dashboardPalettes=listOf(
+ DashboardPalette("Innova","ইনোভা",Color(0xFF073B78),Color(0xFFDCEEFF),Color(0xFF9CCFFF),Color(0xFF087EA4)),
  DashboardPalette("Emerald","এমেরাল্ড",Color(0xFF006B54),Color(0xFFD1F5E5),Color(0xFF83D9BC),Color(0xFF128A75)),
  DashboardPalette("Ocean","ওশান",Color(0xFF075985),Color(0xFFD5EDFF),Color(0xFF91D1FF),Color(0xFF087EA4)),
  DashboardPalette("Royal","রয়্যাল",Color(0xFF6941A5),Color(0xFFEDE0FF),Color(0xFFD5BCFF),Color(0xFF8755C4)),

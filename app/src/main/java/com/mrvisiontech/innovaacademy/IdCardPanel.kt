@@ -21,11 +21,12 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.*
 import org.json.*
 
-private fun makeCard(r:JSONObject, teacher:Boolean, photo:Bitmap?):Bitmap {
+private fun makeCard(context:android.content.Context,r:JSONObject, teacher:Boolean, photo:Bitmap?):Bitmap {
  val b=Bitmap.createBitmap(1012,638,Bitmap.Config.ARGB_8888); val c=Canvas(b); val p=Paint(Paint.ANTI_ALIAS_FLAG)
  c.drawColor(Color.rgb(248,250,252)); val accent=if(teacher) Color.rgb(105,65,165) else Color.rgb(36,87,181); p.shader=android.graphics.LinearGradient(0f,0f,1012f,130f,accent,Color.rgb(0,95,76),android.graphics.Shader.TileMode.CLAMP); c.drawRect(0f,0f,1012f,130f,p); p.shader=null; p.color=accent; c.drawRect(0f,130f,1012f,140f,p); c.drawRect(0f,625f,1012f,638f,p)
  fun line(t:String,x:Float,y:Float,size:Float,max:Float,color:Int=Color.BLACK){p.color=color;p.textSize=size; val v=t.replace('\n',' '); c.drawText(v.take(160),x,y,p.apply { textSize=size*minOf(1f,max/measureText(v.take(160)).coerceAtLeast(1f)) })}
- p.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);line("INNOVA ACADEMY",40f,65f,48f,930f,Color.WHITE);line(if(teacher) "TEACHER ID CARD" else "STUDENT ID CARD",40f,110f,28f,930f,Color.WHITE)
+ p.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);line("INNOVA ACADEMY",40f,65f,48f,810f,Color.WHITE);line(if(teacher) "TEACHER ID CARD" else "STUDENT ID CARD",40f,110f,28f,810f,Color.WHITE)
+ drawAcademyBrand(context,c,878f,8f,114f)
  p.typeface=android.graphics.Typeface.DEFAULT; if(photo!=null){
  val scale=maxOf(210f/photo.width,240f/photo.height);val w=210f/scale;val h=240f/scale
  val left=((photo.width-w)/2).toInt();val top=((photo.height-h)/2).toInt()
@@ -39,7 +40,7 @@ private fun makeCard(r:JSONObject, teacher:Boolean, photo:Bitmap?):Bitmap {
 }
 @Composable fun IdCardPanel(demo:Boolean,api:(String,String?)->String){
  val ctx=LocalContext.current;val scope=rememberCoroutineScope();var teacher by remember{mutableStateOf(false)};var rows by remember{mutableStateOf(emptyList<JSONObject>())};var selected by remember{mutableStateOf<JSONObject?>(null)};var photo by remember{mutableStateOf<Bitmap?>(null)};var query by remember{mutableStateOf("")};var status by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var saved by remember{mutableStateOf<android.net.Uri?>(null)}
- val card=remember(selected,teacher,photo){selected?.let{makeCard(it,teacher,photo)}}
+ val card=remember(selected,teacher,photo){selected?.let{makeCard(ctx,it,teacher,photo)}}
  LaunchedEffect(selected,teacher,photo){saved=null}
  val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){try{val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true};ctx.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,opts)};opts.inSampleSize=previewSampleSize(opts.outWidth,opts.outHeight,900);opts.inJustDecodeBounds=false;photo=ctx.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,opts)}}catch(e:Exception){status="Photo could not be opened"}}}
  val png=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")){uri->if(uri!=null)try{ctx.contentResolver.openOutputStream(uri)?.use{check(card?.compress(Bitmap.CompressFormat.PNG,100,it)==true)}?:error("No output");status="PNG saved"}catch(e:Exception){status="Export failed"}}

@@ -41,7 +41,7 @@ private data class ReceiptDetails(val number:String,val student:String,val fee:S
 }
 private const val balanceNote="Charge totals and outstanding balance reflect the current ledger, not the balance at the time of this payment."
 
-private fun drawReceipt(c:Canvas,r:ReceiptDetails){
+private fun drawReceipt(context:android.content.Context,c:Canvas,r:ReceiptDetails){
  val p=Paint(Paint.ANTI_ALIAS_FLAG)
  val green=Color.rgb(0,92,75); val ink=Color.rgb(25,42,46); val muted=Color.rgb(77,94,99); val pale=Color.rgb(237,247,244)
  fun rect(x:Float,y:Float,w:Float,h:Float,color:Int){p.color=color;c.drawRect(x,y,x+w,y+h,p)}
@@ -50,7 +50,7 @@ private fun drawReceipt(c:Canvas,r:ReceiptDetails){
   val clean=s.replace('\n',' ').replace('\r',' ');p.textSize=size*minOf(1f,width/p.measureText(clean).coerceAtLeast(1f));c.drawText(clean,x,y,p)
  }
  c.drawColor(Color.WHITE)
- DocumentStyle.header(c,"FEE PAYMENT RECEIPT",112f)
+ DocumentStyle.header(context,c,"FEE PAYMENT RECEIPT",112f)
  text("RECEIPT NUMBER",32f,140f,10f,muted,true)
  text(r.number,32f,161f,13f,ink,true)
  rect(32f,180f,531f,84f,pale)
@@ -80,7 +80,7 @@ private fun drawReceipt(c:Canvas,r:ReceiptDetails){
  val launcher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->
   val snapshot=pending;pending=null
   if(uri!=null&&snapshot!=null){busy=true;status="";savedUri=null;scope.launch{
-   try{withContext(Dispatchers.IO){val doc=PdfDocument();try{val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,1).create());drawReceipt(page.canvas,snapshot);doc.finishPage(page);ctx.contentResolver.openOutputStream(uri,"w")?.use{doc.writeTo(it)}?:error("No output stream")}finally{doc.close()}};savedUri=uri;status="PDF receipt saved"}
+   try{withContext(Dispatchers.IO){val doc=PdfDocument();try{val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,1).create());drawReceipt(ctx,page.canvas,snapshot);doc.finishPage(page);ctx.contentResolver.openOutputStream(uri,"w")?.use{doc.writeTo(it)}?:error("No output stream")}finally{doc.close()}};savedUri=uri;status="PDF receipt saved"}
    catch(e:CancellationException){throw e}catch(e:Exception){status="Receipt export failed. Try saving again."}finally{busy=false}
   }}
  }

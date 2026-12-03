@@ -15,7 +15,7 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 private data class MonthlySnapshot(val month:String,val demo:Boolean,val values:Map<String,String>)
-private fun drawMonthly(c:Canvas,r:MonthlySnapshot){
+private fun drawMonthly(context:android.content.Context,c:Canvas,r:MonthlySnapshot){
  val p=Paint(Paint.ANTI_ALIAS_FLAG)
  fun text(s:String,x:Float,y:Float,size:Float=12f,color:Int=DocumentStyle.ink,bold:Boolean=false,width:Float=500f){
   p.color=color;p.typeface=if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT;p.textSize=size
@@ -30,7 +30,7 @@ private fun drawMonthly(c:Canvas,r:MonthlySnapshot){
   }
  }
  fun v(k:String)=r.values[k]?:"—"
- c.drawColor(Color.WHITE);DocumentStyle.header(c,if(r.demo)"MONTHLY REPORT - DEMO" else "MONTHLY PERFORMANCE REPORT",104f)
+ c.drawColor(Color.WHITE);DocumentStyle.header(context,c,if(r.demo)"MONTHLY REPORT - DEMO" else "MONTHLY PERFORMANCE REPORT",104f)
  text("Reporting Month: ${r.month}",32f,132f,16f,bold=true)
  text("Directory counts are current, not historical month-end totals.",32f,153f,10f,DocumentStyle.muted)
  section("ACADEMY OVERVIEW",170f,DocumentStyle.navy,listOf("Active Students" to v("students"),"Active Teachers" to v("teachers"),"Active Batches" to v("batches")))
@@ -49,7 +49,7 @@ private fun drawMonthly(c:Canvas,r:MonthlySnapshot){
  val launcher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->
   val snapshot=pending;pending=null
   if(uri!=null&&snapshot!=null){busy=true;status="";saved=null;scope.launch{
-   try{withContext(Dispatchers.IO){val doc=PdfDocument();try{val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,1).create());drawMonthly(page.canvas,snapshot);doc.finishPage(page);ctx.contentResolver.openOutputStream(uri,"w")?.use{doc.writeTo(it)}?:error("No output stream")}finally{doc.close()}};saved=uri;status="Monthly Report PDF Saved"}
+   try{withContext(Dispatchers.IO){val doc=PdfDocument();try{val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,1).create());drawMonthly(ctx,page.canvas,snapshot);doc.finishPage(page);ctx.contentResolver.openOutputStream(uri,"w")?.use{doc.writeTo(it)}?:error("No output stream")}finally{doc.close()}};saved=uri;status="Monthly Report PDF Saved"}
    catch(e:CancellationException){throw e}catch(e:Exception){status="PDF export failed. Try saving again."}finally{busy=false}
   }}
  }
