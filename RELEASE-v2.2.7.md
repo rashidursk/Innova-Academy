@@ -1,0 +1,1 @@
+Printer settings: saved raster width per format, 1–3 copies, raster darkness threshold, paper feed, thermal logo toggle. Test print always one copy. Classic Bluetooth ESC/POS only. No SQL changes. Build and physical printer tests pending.

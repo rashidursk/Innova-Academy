@@ -1,1 +1,1 @@
-<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="study_camera" path="study-camera/"/><cache-path name="study_share" path="study-share/"/></paths>
+<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="study_camera" path="study-camera/"/><cache-path name="study_share" path="study-share/"/><cache-path name="receipt_share" path="receipt-share/"/></paths>
