@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
         Text(if(demo) tr("নমুনা মোড • বাস্তব তথ্য নয়","Demo Mode • No Real Data") else displayName.ifBlank{email},color=Color.White,style=MaterialTheme.typography.bodyMedium)
        }
       }
-      if(demo) { val stats=when(role){"admin"->listOf("Students" to "248","Teachers" to "12","Attendance" to "94%","Collection" to "₹1,24,000");"teacher"->listOf("Batches" to "3","Classes Today" to "2");"guardian"->listOf("Children" to "1","Attendance" to "94%");else->listOf("Attendance" to "94%","Homework Due" to "2")}; stats.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEach { (label,value) -> OutlinedCard(Modifier.weight(1f),colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.primary.copy(alpha=0.09f))){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Icon(moduleIcon(label),null,tint=MaterialTheme.colorScheme.primary);Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(label,style=MaterialTheme.typography.labelMedium)}}} } }; Text("Illustrative Sample Figures",style=MaterialTheme.typography.labelSmall) }
+      if(demo) { val stats=when(role){"admin"->listOf("Students" to "248","Teachers" to "12","Attendance" to "94%","Collection" to "₹1,24,000");"teacher"->listOf("Batches" to "3","Classes Today" to "2");"guardian"->listOf("Children" to "1","Attendance" to "94%");else->listOf("Attendance" to "94%","Homework Due" to "2")}; stats.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEach { (label,value) -> val accent=if(role=="admin") moduleAccent(label) else MaterialTheme.colorScheme.primary; OutlinedCard(Modifier.weight(1f),colors=CardDefaults.outlinedCardColors(containerColor=accent.copy(alpha=if(dark) 0.23f else 0.12f))){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Icon(moduleIcon(label),null,tint=if(role=="admin" && dark) Color.White else accent);Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(label,style=MaterialTheme.typography.labelMedium)}}} } }; Text("Illustrative Sample Figures",style=MaterialTheme.typography.labelSmall) }
       if(!demo) LiveDashboard(role,bn,accessToken,endpoint.trim().trimEnd('/'),dashboardCache) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
       if(showActivity) ActivityCenter(role,bn,demo,{selected=it}) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
       Text(tr("দ্রুত কাজ","Quick Actions"),style=MaterialTheme.typography.titleMedium)
@@ -217,7 +217,7 @@ class MainActivity : ComponentActivity() {
      ).let { categories -> categories.map { (name,items)->name to visible.filter{it in items} } + (tr("অন্যান্য","Other") to visible.filter{m->categories.none{m in it.second}}) }
      groups.filter{it.second.isNotEmpty()}.forEach { (heading,modules) ->
      if(heading.isNotEmpty()) Text(heading,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
-     modules.chunked(if(dashboardLayout=="Comfortable") 1 else 2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) { pair.forEach { m -> Card(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=if(dashboardLayout=="Comfortable") 80.dp else 56.dp),colors=CardDefaults.cardColors(containerColor=palette.primary.copy(alpha=if(dark) 0.23f else 0.10f),contentColor=MaterialTheme.colorScheme.onSurface)){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.size(36.dp).background(palette.primary,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(moduleIcon(m),null,tint=Color.White,modifier=Modifier.size(24.dp))};Text(label(m),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))}} }; if(pair.size==1 && dashboardLayout!="Comfortable") Spacer(Modifier.weight(1f)) } }
+     modules.chunked(if(dashboardLayout=="Comfortable") 1 else 2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) { pair.forEach { m -> val accent=if(role=="admin") moduleAccent(m) else palette.primary; Card(onClick={selected=m},modifier=Modifier.weight(1f).heightIn(min=if(dashboardLayout=="Comfortable") 80.dp else 56.dp),colors=CardDefaults.cardColors(containerColor=accent.copy(alpha=if(dark) 0.23f else 0.12f),contentColor=MaterialTheme.colorScheme.onSurface)){Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.size(36.dp).background(accent,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(moduleIcon(m),null,tint=Color.White,modifier=Modifier.size(24.dp))};Text(label(m),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))}} }; if(pair.size==1 && dashboardLayout!="Comfortable") Spacer(Modifier.weight(1f)) } }
      }
      if(tab=="Home") OutlinedButton(onClick={tab="Modules"},modifier=Modifier.fillMaxWidth()){Text(tr("সকল মডিউল দেখুন","View All Modules"))}
 
@@ -298,12 +298,16 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun moduleAccent(m:String):Color = when(m){
- "Students","Admissions"->Color(0xFF2563EB)
+ "Students"->Color(0xFF2457B5)
+ "Admissions"->Color(0xFF007C91)
  "Teachers","Homework"->Color(0xFF6941C6)
  "Guardians","Notices"->Color(0xFFBE185D)
- "Fees"->Color(0xFFB45309)
+ "Fees","Collection"->Color(0xFFB45309)
  "Study Materials","Document Library"->Color(0xFF007C91)
  "Exams","Results","Marks Entry","Online MCQ"->Color(0xFF925D0A)
  "Attendance","Attendance Entry"->Color(0xFF16803C)
+ "Accounts","Academy Settings"->Color(0xFF475569)
+ "Classes","Subjects","Batches","Class Routine"->Color(0xFF126C85)
+ "ID Cards"->Color(0xFF5145B5)
  else->Color(0xFF087C70)
 }

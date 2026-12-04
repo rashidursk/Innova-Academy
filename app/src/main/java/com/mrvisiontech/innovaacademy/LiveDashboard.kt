@@ -1,6 +1,10 @@
 package com.mrvisiontech.innovaacademy
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -61,7 +65,7 @@ import java.util.Date
    "guardian"->listOf(tr("আমার সন্তান","My Children") to d.optString("children","—"),tr("উপস্থিতি (মাস)","Attendance (Month)") to attendance,tr("অসম্পূর্ণ বাড়ির কাজ","Pending Homework") to d.optString("homework","—"))
    else->listOf(tr("উপস্থিতি (মাস)","Attendance (Month)") to attendance,tr("অসম্পূর্ণ বাড়ির কাজ","Pending Homework") to d.optString("homework","—"))
   }
-  val accents=listOf(MaterialTheme.colorScheme.primary,rolePalette(role).end)
-  metrics.chunked(2).forEachIndexed{rowIndex,pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEachIndexed{index,(label,value)->val accent=accents[(rowIndex*2+index)%accents.size];Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=accent.copy(alpha=0.12f),contentColor=MaterialTheme.colorScheme.onSurface)){Column(Modifier.padding(10.dp)){LinearProgressIndicator(progress={1f},modifier=Modifier.width(28.dp),color=accent,trackColor=accent);Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(label,style=MaterialTheme.typography.labelMedium)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
+  val accents=if(role=="admin") listOf(Color(0xFF2457B5),Color(0xFF6941C6),Color(0xFF16803C),Color(0xFFB45309)) else listOf(MaterialTheme.colorScheme.primary,rolePalette(role).end)
+  metrics.chunked(2).forEachIndexed{rowIndex,pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEachIndexed{index,(label,value)->val accent=accents[(rowIndex*2+index)%accents.size];Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=accent.copy(alpha=0.12f),contentColor=MaterialTheme.colorScheme.onSurface)){Column(Modifier.padding(10.dp)){if(role=="admin"){ Box(Modifier.size(32.dp).background(accent,RoundedCornerShape(10.dp)),contentAlignment=androidx.compose.ui.Alignment.Center){Icon(when(rowIndex*2+index){0->Icons.Filled.School;1->Icons.Filled.Group;2->Icons.Filled.Assessment;else->Icons.Filled.AccountBalanceWallet},null,tint=Color.White,modifier=Modifier.size(20.dp))};Spacer(Modifier.height(5.dp)) } else { LinearProgressIndicator(progress={1f},modifier=Modifier.width(28.dp),color=accent,trackColor=accent) };Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(label,style=MaterialTheme.typography.labelMedium)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
  }
 }
