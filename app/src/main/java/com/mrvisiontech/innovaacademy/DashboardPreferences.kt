@@ -12,18 +12,18 @@ import androidx.compose.ui.unit.dp
 
 internal data class DashboardPalette(val name:String,val bn:String,val primary:Color,val light:Color,val dark:Color,val end:Color)
 internal val dashboardPalettes=listOf(
- DashboardPalette("Innova","ইনোভা",Color(0xFF073B78),Color(0xFFDCEEFF),Color(0xFF9CCFFF),Color(0xFF087EA4)),
- DashboardPalette("Emerald","এমেরাল্ড",Color(0xFF006B54),Color(0xFFD1F5E5),Color(0xFF83D9BC),Color(0xFF128A75)),
- DashboardPalette("Ocean","ওশান",Color(0xFF075985),Color(0xFFD5EDFF),Color(0xFF91D1FF),Color(0xFF087EA4)),
- DashboardPalette("Royal","রয়্যাল",Color(0xFF6941A5),Color(0xFFEDE0FF),Color(0xFFD5BCFF),Color(0xFF8755C4)),
- DashboardPalette("Sunset","সানসেট",Color(0xFF9A4C08),Color(0xFFFFE4C9),Color(0xFFFFBA82),Color(0xFFB45309))
+ DashboardPalette("Royal Blue","রয়্যাল ব্লু",Color(0xFF1246A0),Color(0xFFEAF1FF),Color(0xFFAEC6FF),Color(0xFF215DB9)),
+ DashboardPalette("Emerald Green","এমেরাল্ড গ্রিন",Color(0xFF146B40),Color(0xFFE8F6ED),Color(0xFF91DDB1),Color(0xFF187C4B)),
+ DashboardPalette("Turquoise Teal","টারকয়েজ টিল",Color(0xFF007780),Color(0xFFE0F5F5),Color(0xFF83DDE0),Color(0xFF006B73)),
+ DashboardPalette("Premium Purple","বেগুনি",Color(0xFF7938B5),Color(0xFFF3E9FF),Color(0xFFD8B9FF),Color(0xFF8145B8))
 )
-@Composable internal fun DashboardPreferencesPanel(bn:Boolean,palette:String,onPalette:(String)->Unit,layout:String,onLayout:(String)->Unit,theme:String,onTheme:(String)->Unit,activity:Boolean,onActivity:(Boolean)->Unit,welcome:Boolean,onWelcome:(Boolean)->Unit,options:List<String>,quick:List<String>,onQuick:(List<String>)->Unit,label:(String)->String,onReset:()->Unit){
+internal fun rolePalette(role:String)=dashboardPalettes[when(role){"teacher"->1;"student"->2;"guardian"->3;else->0}]
+@Composable internal fun DashboardPreferencesPanel(bn:Boolean,palette:String,layout:String,onLayout:(String)->Unit,theme:String,onTheme:(String)->Unit,activity:Boolean,onActivity:(Boolean)->Unit,welcome:Boolean,onWelcome:(Boolean)->Unit,options:List<String>,quick:List<String>,onQuick:(List<String>)->Unit,label:(String)->String,onReset:()->Unit){
  fun tr(b:String,e:String)=if(bn)b else e
  OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
   Text(tr("ড্যাশবোর্ড সাজান","Customize Dashboard"),style=MaterialTheme.typography.titleLarge)
-  Text(tr("রঙ নির্বাচন","Color Palette"),style=MaterialTheme.typography.titleMedium)
-  dashboardPalettes.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) { pair.forEach { p -> FilterChip(selected=palette==p.name,onClick={onPalette(p.name)},label={Text(if(bn)p.bn else p.name)},leadingIcon={Box(Modifier.size(16.dp).background(p.primary,RoundedCornerShape(5.dp)))},modifier=Modifier.weight(1f)) } } }
+  Text(tr("ভূমিকা অনুযায়ী রং","Automatic Role Color"),style=MaterialTheme.typography.titleMedium)
+  Text(palette,color=MaterialTheme.colorScheme.primary)
   Text(tr("অ্যাপ থিম","Appearance"))
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("System","Light","Dark").forEach { t -> FilterChip(theme==t,{onTheme(t)},{Text(if(bn) when(t){"System"->"সিস্টেম";"Light"->"লাইট";else->"ডার্ক"} else t)}) }}
   Text(tr("ড্যাশবোর্ড বিন্যাস","Dashboard Layout"))

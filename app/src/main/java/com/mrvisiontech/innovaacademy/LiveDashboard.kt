@@ -61,7 +61,7 @@ import java.util.Date
    "guardian"->listOf(tr("আমার সন্তান","My Children") to d.optString("children","—"),tr("উপস্থিতি (মাস)","Attendance (Month)") to attendance,tr("অসম্পূর্ণ বাড়ির কাজ","Pending Homework") to d.optString("homework","—"))
    else->listOf(tr("উপস্থিতি (মাস)","Attendance (Month)") to attendance,tr("অসম্পূর্ণ বাড়ির কাজ","Pending Homework") to d.optString("homework","—"))
   }
-  val accents=listOf(Color(0xFF2563EB),Color(0xFF7C3AED),Color(0xFF00866A),Color(0xFFB45309))
+  val accents=listOf(MaterialTheme.colorScheme.primary,rolePalette(role).end)
   metrics.chunked(2).forEachIndexed{rowIndex,pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEachIndexed{index,(label,value)->val accent=accents[(rowIndex*2+index)%accents.size];Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=accent.copy(alpha=0.12f),contentColor=MaterialTheme.colorScheme.onSurface)){Column(Modifier.padding(10.dp)){LinearProgressIndicator(progress={1f},modifier=Modifier.width(28.dp),color=accent,trackColor=accent);Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(label,style=MaterialTheme.typography.labelMedium)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
  }
 }
