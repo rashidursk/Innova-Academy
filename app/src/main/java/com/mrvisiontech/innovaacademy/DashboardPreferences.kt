@@ -1,6 +1,10 @@
 package com.mrvisiontech.innovaacademy
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -20,30 +24,30 @@ internal val dashboardPalettes=listOf(
 internal fun rolePalette(role:String)=dashboardPalettes[when(role){"teacher"->1;"student"->2;"guardian"->3;else->0}]
 @Composable internal fun DashboardPreferencesPanel(bn:Boolean,palette:String,layout:String,onLayout:(String)->Unit,theme:String,onTheme:(String)->Unit,activity:Boolean,onActivity:(Boolean)->Unit,welcome:Boolean,onWelcome:(Boolean)->Unit,options:List<String>,quick:List<String>,onQuick:(List<String>)->Unit,label:(String)->String,onReset:()->Unit){
  fun tr(b:String,e:String)=if(bn)b else e
- OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-  Text(tr("ড্যাশবোর্ড সাজান","Customize Dashboard"),style=MaterialTheme.typography.titleLarge)
-  Text(tr("ভূমিকা অনুযায়ী রং","Automatic Role Color"),style=MaterialTheme.typography.titleMedium)
-  Text(palette,color=MaterialTheme.colorScheme.primary)
+ Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){ Text(tr("ভূমিকার রং","Role Color"),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium); Box(Modifier.size(12.dp).background(MaterialTheme.colorScheme.primary,RoundedCornerShape(6.dp))); Spacer(Modifier.width(6.dp)); Text(palette,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium) }
   Text(tr("অ্যাপ থিম","Appearance"))
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("System","Light","Dark").forEach { t -> FilterChip(theme==t,{onTheme(t)},{Text(if(bn) when(t){"System"->"সিস্টেম";"Light"->"লাইট";else->"ডার্ক"} else t)}) }}
   Text(tr("ড্যাশবোর্ড বিন্যাস","Dashboard Layout"))
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Compact","Comfortable").forEach { l -> FilterChip(layout==l,{onLayout(l)},{Text(if(bn) if(l=="Compact") "কমপ্যাক্ট" else "প্রশস্ত" else l)}) }}
-  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(tr("স্বাগত কার্ড","Welcome Card"),Modifier.weight(1f));Switch(welcome,onWelcome)}
-  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(tr("অ্যাক্টিভিটি সেন্টার","Activity Center"),Modifier.weight(1f));Switch(activity,onActivity)}
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(tr("স্বাগত কার্ড","Welcome Card"),Modifier.weight(1f));Switch(welcome,onWelcome,modifier=Modifier.scale(0.82f))}
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(tr("অ্যাক্টিভিটি সেন্টার","Activity Center"),Modifier.weight(1f));Switch(activity,onActivity,modifier=Modifier.scale(0.82f))}
   HorizontalDivider()
   Text(tr("দ্রুত কাজ (সর্বোচ্চ ৮টি)","Quick Actions (Up to 8)"),style=MaterialTheme.typography.titleMedium)
   var expanded by remember { mutableStateOf(false) }
  TextButton(onClick={expanded=!expanded}){Text(if(expanded) tr("বন্ধ করুন","Hide Selection") else tr("দ্রুত কাজ নির্বাচন","Select Quick Actions")+" (${quick.size}/8)")}
  if(expanded) options.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){pair.forEach { m -> FilterChip(selected=m in quick,onClick={onQuick(if(m in quick) quick-m else (quick+m).distinct().take(8))},enabled=m in quick || quick.size<8,label={Text(label(m))},modifier=Modifier.weight(1f)) };if(pair.size==1) Spacer(Modifier.weight(1f))} }
   Text(tr("এই ফোনে পছন্দ সংরক্ষিত হবে।","Preferences are saved on this device."),style=MaterialTheme.typography.labelSmall)
-  OutlinedButton(onClick=onReset,modifier=Modifier.fillMaxWidth()){Text(tr("ডিফল্ট সেটিংস ফিরিয়ে আনুন","Reset Dashboard Preferences"))}
- } }
+  TextButton(onClick=onReset,modifier=Modifier.fillMaxWidth()){Text(tr("ডিফল্ট সেটিংস ফিরিয়ে আনুন","Reset Dashboard Preferences"))}
+ }
 }
 
-@Composable internal fun SettingsSection(title:String,icon:androidx.compose.ui.graphics.vector.ImageVector,content:@Composable ()->Unit){
+@Composable internal fun SettingsSection(title:String,icon:androidx.compose.ui.graphics.vector.ImageVector,accent:Color=MaterialTheme.colorScheme.primary,content:@Composable ()->Unit){
  var expanded by remember { mutableStateOf(false) }
- OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(8.dp)) {
-  TextButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()) { Icon(icon,null); Spacer(Modifier.width(12.dp)); Text(title,Modifier.weight(1f)); Text(if(expanded) "−" else "+") }
-  if(expanded) content()
+ Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow)) { Column(Modifier.padding(horizontal=6.dp,vertical=2.dp)) {
+  TextButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()) {
+   Box(Modifier.size(34.dp).background(accent.copy(alpha=0.12f),RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Icon(icon,null,tint=accent,modifier=Modifier.size(20.dp))}; Spacer(Modifier.width(10.dp)); Text(title,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleSmall); Text(if(expanded) "−" else "+",color=accent)
+  }
+  AnimatedVisibility(visible=expanded){Column(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=4.dp)){HorizontalDivider();content()}}
  } }
 }

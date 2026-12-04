@@ -275,12 +275,23 @@ class MainActivity : ComponentActivity() {
      else if(selected.isNotEmpty()) AlertDialog(onDismissRequest={selected=""},title={Text(selected)},text={Text(tr("এই মডিউল পরবর্তী সংস্করণে যুক্ত হবে।","This module is planned for a later release."))},confirmButton={TextButton(onClick={selected=""}){Text("OK")}})
      if(selected.isEmpty() && tab=="Notices") NoticePanel(role,demo) { path,body -> request(endpoint.trim().trimEnd('/')+path,key.trim(),accessToken,body) }
 
-     if(selected.isEmpty() && tab=="Profile") { Text(tr("প্রোফাইল ও সেটিংস","Profile & Settings"),style=MaterialTheme.typography.headlineSmall); OutlinedCard(Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){Icon(Icons.Filled.AccountCircle,null,modifier=Modifier.size(40.dp));Column(Modifier.weight(1f)){Text(if(demo) tr("নমুনা অ্যাকাউন্ট","Demo Account") else displayName.ifBlank{email});if(!demo && displayName.isNotBlank()) Text(email,style=MaterialTheme.typography.labelSmall);Text(label(role).replaceFirstChar{it.uppercase()})}}};
+     if(selected.isEmpty() && tab=="Profile") {
+      Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(palette.primary,palette.end)),RoundedCornerShape(18.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+       Text(tr("প্রোফাইল ও সেটিংস","Profile & Settings"),color=Color.White,style=MaterialTheme.typography.labelLarge)
+       Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        Icon(Icons.Filled.AccountCircle,null,tint=Color.White,modifier=Modifier.size(42.dp));Column(Modifier.weight(1f)){
+         Text(if(demo) tr("নমুনা অ্যাকাউন্ট","Demo Account") else displayName.ifBlank{email},color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+         if(!demo && displayName.isNotBlank()) Text(email,color=Color.White,style=MaterialTheme.typography.labelSmall)
+         Text(label(role).replaceFirstChar{it.uppercase()},color=Color.White,style=MaterialTheme.typography.labelMedium)
+        }
+       }
+      }
+     }
      if(selected.isEmpty() && tab=="Profile") {
       SettingsSection(tr("ড্যাশবোর্ড ও থিম","Dashboard & Appearance"),Icons.Filled.Settings){ DashboardPreferencesPanel(bn,palette.name,dashboardLayout,{dashboardLayout=it},theme,{theme=it},showActivity,{showActivity=it},showWelcome,{showWelcome=it},quickOptions,quick,{quick=it},{label(it)},{dashboardLayout="Compact";showActivity=true;showWelcome=true;quick=defaultQuick}) }
-      if(!demo) SettingsSection(tr("নোটিফিকেশন","Notifications"),Icons.Filled.Notifications){NotificationPreferences(bn)}
-      SettingsSection(tr("ভাষা","Language"),Icons.Filled.Translate){Text(tr("ভাষা","Language")); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(bn,{bn=true},{Text("বাংলা")});FilterChip(!bn,{bn=false},{Text("English")})}}
-      SettingsSection(tr("নিরাপত্তা","Security"),Icons.Filled.Lock){
+      if(!demo) SettingsSection(tr("নোটিফিকেশন","Notifications"),Icons.Filled.Notifications,Color(0xFFB66A10)){NotificationPreferences(bn)}
+      SettingsSection(tr("ভাষা","Language"),Icons.Filled.Translate,Color(0xFF7950B5)){Text(tr("ভাষা","Language")); Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(bn,{bn=true},{Text("বাংলা")});FilterChip(!bn,{bn=false},{Text("English")})}}
+      SettingsSection(tr("নিরাপত্তা","Security"),Icons.Filled.Lock,Color(0xFF16865A)){
        if(!demo) OutlinedButton(onClick={changePassword=true}){Text(tr("পাসওয়ার্ড পরিবর্তন","Change Password"))}
        OutlinedButton(onClick={cacheConfirm=true}){Text(tr("অফলাইন ক্যাশ পরিষ্কার","Clear Offline Cache"))}
        if(securityMessage.isNotBlank()) Text(securityMessage)
