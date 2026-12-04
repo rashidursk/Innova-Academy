@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 val academyKey = System.getenv("INNOVA_PUBLIC_KEY").orEmpty()
 require(academyKey.isEmpty() || academyKey.matches(Regex("sb_publishable_[A-Za-z0-9_-]+"))) { "Use a Supabase publishable key, not a secret key" }
 android { namespace = "com.mrvisiontech.innovaacademy"; compileSdk = 35
- defaultConfig { applicationId = "com.mrvisiontech.innovaacademy"; minSdk = 26; targetSdk = 35; versionCode = 145; versionName = "2.5.0"; buildConfigField("String", "ACADEMY_PUBLIC_KEY", "\"$academyKey\"") }
+ defaultConfig { applicationId = "com.mrvisiontech.innovaacademy"; minSdk = 26; targetSdk = 35; versionCode = 146; versionName = "2.5.1"; buildConfigField("String", "ACADEMY_PUBLIC_KEY", "\"$academyKey\"") }
  buildFeatures { compose = true; buildConfig = true }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
