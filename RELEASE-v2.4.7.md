@@ -1,0 +1,1 @@
+Receipt viewer: move existing Save PDF, Share PDF and Print actions above weighted scrollable preview; thermal Bluetooth action also above preview. Bound dialog height. No database changes. Build/device tests pending.
