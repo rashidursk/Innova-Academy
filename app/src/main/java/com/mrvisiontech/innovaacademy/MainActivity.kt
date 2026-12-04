@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
   val routineCache = remember { DashboardCache(this, "routine") }
   val notesCache = remember { DashboardCache(this, "notes") }
   var restoring by remember { mutableStateOf(true) }
+  var introFinished by rememberSaveable { mutableStateOf(false) }
   var displayName by remember(role,demo,accessToken) { mutableStateOf("") }
   LaunchedEffect(role,demo,accessToken,endpoint,key) {
    if(role.isEmpty() || demo || accessToken.isBlank()) return@LaunchedEffect
@@ -158,6 +159,7 @@ class MainActivity : ComponentActivity() {
   val view=LocalView.current
   SideEffect { WindowCompat.getInsetsController(window,view).isAppearanceLightStatusBars=!dark; WindowCompat.getInsetsController(window,view).isAppearanceLightNavigationBars=!dark }
   MaterialTheme(typography=Typography(titleMedium=androidx.compose.ui.text.TextStyle(fontSize=16.sp,lineHeight=23.sp,fontWeight=FontWeight.SemiBold),bodyMedium=androidx.compose.ui.text.TextStyle(fontSize=14.sp,lineHeight=21.sp),labelSmall=androidx.compose.ui.text.TextStyle(fontSize=11.sp,lineHeight=16.sp)), shapes=Shapes(small=RoundedCornerShape(10.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(22.dp)), colorScheme=if(dark) darkColorScheme(primary=palette.dark,onPrimary=Color(0xFF171717),primaryContainer=palette.primary,onPrimaryContainer=Color.White,secondaryContainer=palette.primary,onSecondaryContainer=Color.White,surfaceContainer=palette.dark.copy(alpha=0.12f).compositeOver(Color(0xFF141414)),background=Color(0xFF101715),surface=Color(0xFF141C19)) else lightColorScheme(primary=palette.primary,onPrimary=Color.White,primaryContainer=palette.light,onPrimaryContainer=Color(0xFF17231E),secondaryContainer=palette.light,onSecondaryContainer=palette.primary,background=palette.light.copy(alpha=0.35f).compositeOver(Color.White),surface=palette.light.copy(alpha=0.25f).compositeOver(Color.White),surfaceContainer=palette.light)) {
+   if(!introFinished) { AcademyAnimatedIntro { introFinished=true }; return@MaterialTheme }
    Surface(modifier=Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){ AcademyBrand(Modifier.size(44.dp)); Column(Modifier.weight(1f)){Text("INNOVA ACADEMY",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Learn • Grow • Succeed",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}; TextButton(onClick={bn=!bn}){Text(if(bn) "EN" else "বাংলা")} }
     key(role,selected,tab) { Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=16.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
