@@ -15,6 +15,7 @@ import android.os.SystemClock
  var rows by remember{mutableStateOf(emptyList<JSONObject>())};var opts by remember{mutableStateOf(JSONObject())}
  var batch by remember{mutableStateOf("")};var subject by remember{mutableStateOf("")};var title by remember{mutableStateOf("")};var starts by remember{mutableStateOf("")};var ends by remember{mutableStateOf("")}
  var penalty by remember{mutableStateOf("0")}
+ var search by remember{mutableStateOf("")}; var status by remember{mutableStateOf("All")}; var limit by remember{mutableStateOf(10)}
  var questionIndex by remember{mutableStateOf(0)};var review by remember{mutableStateOf(false)}
  var active by remember{mutableStateOf("")};var questions by remember{mutableStateOf(emptyList<JSONObject>())};var deadline by remember{mutableStateOf(0L)};var seconds by remember{mutableStateOf(0L)}
  fun items(a:JSONArray?)=if(a==null) emptyList() else (0 until a.length()).map{a.getJSONObject(it)}
@@ -28,10 +29,10 @@ import android.os.SystemClock
  if(demo){Text("Live account required for online exams.");return}
  if(active.isNotEmpty()){
  ModuleTag("Remaining: ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}",if(seconds<=60) GuardianAccent else McqAccent)
- ModuleMetrics(listOf(Triple("Questions",questions.size.toString(),McqAccent),Triple("Answered",questions.count{it.optInt("choice",-1)>=0}.toString(),AttendanceAccent)))
+ ModuleMetrics(listOf(Triple("Questions",questions.size.toString(),McqAccent),Triple("Answered",questions.count{it.optInt("choice",-1)>=0}.toString(),AttendanceAccent),Triple("Unanswered",questions.count{it.optInt("choice",-1)<0}.toString(),ExamAccent)))
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={review=false},enabled=review){Text("Questions")};OutlinedButton(onClick={review=true},enabled=!review){Text("Review Answers")}}
  if(questions.isNotEmpty()) LinearProgressIndicator(progress=questions.count{it.optInt("choice",-1)>=0}.toFloat()/questions.size,modifier=Modifier.fillMaxWidth())
- if(review){questions.chunked(5).forEachIndexed{row,group->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){group.forEachIndexed{col,q->val n=row*5+col;OutlinedButton(onClick={questionIndex=n;review=false},modifier=Modifier.weight(1f),contentPadding=PaddingValues(2.dp)){Text("${n+1}${if(q.optInt("choice",-1)>=0) " ✓" else ""}")}}}}}
+ if(review){questions.chunked(5).forEachIndexed{row,group->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){group.forEachIndexed{col,q->val n=row*5+col;OutlinedButton(onClick={questionIndex=n;review=false},colors=ButtonDefaults.outlinedButtonColors(containerColor=if(q.optInt("choice",-1)>=0) AttendanceAccent.copy(alpha=0.16f) else MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface),modifier=Modifier.weight(1f),contentPadding=PaddingValues(2.dp)){Text("${n+1}${if(q.optInt("choice",-1)>=0) " ✓" else ""}")}}}}}
  else {questions.forEachIndexed{index,q->if(index==questionIndex)key(q.getString("id")){ModuleRecord("Question ${index+1}",q.getString("question"),McqAccent);val a=q.getJSONArray("options");for(i in 0 until a.length()){Row{RadioButton(selected=q.optInt("choice",-1)==i,enabled=!busy&&seconds>0,onClick={task{load(JSONObject(call("mcq_take",JSONObject().put("p_exam",active).put("p_action","answer").put("p_question",q.getString("id")).put("p_choice",i))))}});Text(a.getString(i),Modifier.padding(top=12.dp))}}}}
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){OutlinedButton(enabled=questionIndex>0&&!busy,onClick={questionIndex--}){Text("Previous")};OutlinedButton(enabled=questionIndex<questions.lastIndex&&!busy,onClick={questionIndex++}){Text("Next")}}}
  var confirm by remember{mutableStateOf(false)};Button(enabled=!busy&&seconds>0,onClick={confirm=true}){Text("Submit Exam")};if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Submit Final Answers?")},text={Text("Answered: ${questions.count{it.optInt("choice",-1)>=0}} / ${questions.size}. Unanswered questions will receive no marks.")},confirmButton={TextButton(onClick={confirm=false;task{call("mcq_take",JSONObject().put("p_exam",active).put("p_action","submit"));active="";deadline=0;review=false;refresh()}}){Text("Submit")}},dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})
@@ -67,7 +68,13 @@ import android.os.SystemClock
  }}
  }
  }
- rows.forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+ ModuleMetrics(listOf(Triple("Exams",rows.size.toString(),McqAccent),Triple("Approved",rows.count{it.optBoolean("approved")&&!it.optBoolean("published")}.toString(),ExamAccent),Triple("Published",rows.count{it.optBoolean("published")}.toString(),AttendanceAccent)))
+ OutlinedTextField(search,{search=it;limit=10},label={Text("Search Exams")},singleLine=true,modifier=Modifier.fillMaxWidth(),trailingIcon={if(search.isNotBlank())TextButton(onClick={search="";limit=10}){Text("Clear")}})
+ McqChoice("Status",listOf("All","Draft","Approved","Published").filter{staff||it!="Draft"}.map{JSONObject().put("id",it).put("name",it)},status){status=it;limit=10}
+ val filtered=rows.filter{r->val state=if(r.optBoolean("published")) "Published" else if(r.optBoolean("approved")) "Approved" else "Draft";val hay=listOf(r.optString("title"),r.optString("batch"),r.optString("subject")).joinToString(" ");(status=="All"||status==state)&&search.trim().split(Regex("\\s+")).all{hay.contains(it,ignoreCase=true)}}
+ Text("Showing ${minOf(limit,filtered.size)} of ${filtered.size} Exams")
+ if(filtered.isEmpty())Text("No Matching Exams")
+ filtered.take(limit).forEach{r->key(r.getString("id")){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
  val id=r.getString("id");val approved=r.optBoolean("approved");val published=r.optBoolean("published")
  ModuleRecord(r.optString("title"),"${r.optString("batch")} • ${r.optString("subject")}",McqAccent);Text("${r.optString("starts")} — ${r.optString("ends")}");Text("${r.optInt("questions")} Questions");ModuleTag(if(published) "Published" else if(approved) "Approved" else "Draft",if(published||approved) AttendanceAccent else ExamAccent)
  if(staff&&!approved){var q by remember{mutableStateOf("")};val options=remember{mutableStateListOf("","","","")};var correct by remember{mutableStateOf(0)};OutlinedTextField(q,{q=it},label={Text("Question")});for(i in 0..3){Row{RadioButton(correct==i,{correct=i});OutlinedTextField(options[i],{options[i]=it},label={Text("Option ${i+1}")},modifier=Modifier.weight(1f))}};Button(enabled=!busy&&q.isNotBlank()&&options.all{it.isNotBlank()},onClick={task{call("mcq_manage",JSONObject().put("p_exam",id).put("p_action","add").put("p_question",q).put("p_options",JSONArray(options.toList())).put("p_correct",correct));q="";for(i in 0..3)options[i]="";refresh()}}){Text("Add question")};items(r.optJSONArray("bank")).forEach{b->TextButton(enabled=!busy,onClick={task{call("mcq_manage",JSONObject().put("p_exam",id).put("p_action","reuse").put("p_bank",b.getString("id")));refresh()}}){Text("Reuse: ${b.optString("question")}")}}}
@@ -82,6 +89,7 @@ import android.os.SystemClock
  LinearProgressIndicator(progress=(percent/100).toFloat().coerceIn(0f,1f),modifier=Modifier.fillMaxWidth())
  }
  }}}}
+ if(filtered.size>limit) TextButton(onClick={limit+=10}){Text("Show More Exams")}
  }
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(msg.isNotBlank())Text(msg)
 }

@@ -2,6 +2,9 @@ package com.mrvisiontech.innovaacademy
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,6 +29,7 @@ fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(Strin
  var batchFilter by remember { mutableStateOf("All Batches") }
  var page by remember { mutableIntStateOf(0) }
  var compact by remember { mutableStateOf(false) }
+ var showFilters by remember { mutableStateOf(false) }
  var sort by remember { mutableStateOf("Name A–Z") }
  var confirm by remember { mutableStateOf(false) }
  var status by remember { mutableStateOf("") }
@@ -57,13 +61,17 @@ fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(Strin
   if(student==null){Text("Student record unavailable");TextButton(onClick={profileId=""}){Text("Back To Directory")}}
   else StudentProfileCard(student,demo,busy,api,onBack={profileId=""},onEdit={editing=student.getString("id");fields.forEachIndexed{i,k->values[i]=student.optString(k)};active=student.optBoolean("active");form=true})
  }else{
-  val visible=records.filter{r->listOf("name","student_code","guardian","class_name","batch","phone").any{r.optString(it).contains(query.trim(),true)} && (filter=="All Students" || r.optBoolean("active")== (filter=="Active Students")) && (classFilter=="All Classes" || r.optString("class_name")==classFilter) && (batchFilter=="All Batches" || r.optString("batch")==batchFilter)}.let{items->when(sort){"Newest Admission"->items.sortedByDescending{it.optString("admission_date")};"Oldest Admission"->items.sortedBy{it.optString("admission_date")};"Name Z–A"->items.sortedByDescending{it.optString("name").lowercase()};"Student ID"->items.sortedBy{it.optString("student_code")};else->items.sortedBy{it.optString("name").lowercase()}}}
+  val visible=remember(records,query,filter,classFilter,batchFilter,sort){records.filter{r->studentRecordMatches(r,query,listOf("name","student_code","guardian","class_name","batch","phone")) && (filter=="All Students" || r.optBoolean("active")== (filter=="Active Students")) && (classFilter=="All Classes" || r.optString("class_name")==classFilter) && (batchFilter=="All Batches" || r.optString("batch")==batchFilter)}.let{items->when(sort){"Newest Admission"->items.sortedByDescending{it.optString("admission_date")};"Oldest Admission"->items.sortedBy{it.optString("admission_date")};"Name Z–A"->items.sortedByDescending{it.optString("name").lowercase()};"Student ID"->items.sortedBy{it.optString("student_code")};else->items.sortedBy{it.optString("name").lowercase()}}}}
   ModuleMetrics(listOf(Triple("Loaded Students",records.size.toString(),StudentAccent),Triple("Active",records.count{it.optBoolean("active")}.toString(),AttendanceAccent),Triple("Inactive",records.count{!it.optBoolean("active")}.toString(),GuardianAccent)))
-  OutlinedTextField(query,{query=it},label={Text("Search Name, ID, Guardian or Phone")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+  OutlinedTextField(query,{query=it},label={Text("Search Name, ID, Class or Phone")},modifier=Modifier.fillMaxWidth(),singleLine=true,leadingIcon={Icon(Icons.Filled.Search,null)},trailingIcon={if(query.isNotEmpty()) IconButton(onClick={query=""}){Icon(Icons.Filled.Close,"Clear Search")}})
+  TextButton(onClick={showFilters=!showFilters}){Text(if(showFilters) "Hide Filters" else "Show Filters") }
+  Text("$filter • $classFilter • $batchFilter",style=MaterialTheme.typography.bodySmall)
+  if(showFilters){
   AcademyChoice("Status",filter,listOf("All Students","Active Students","Inactive Students"),!busy){filter=it}
-  AcademyChoice("Class",classFilter,(listOf("All Classes")+records.map{it.optString("class_name")}.filter{it.isNotBlank()}.distinct().sorted()+classFilter).distinct(),!busy){classFilter=it}
-  AcademyChoice("Batch",batchFilter,(listOf("All Batches")+records.map{it.optString("batch")}.filter{it.isNotBlank()}.distinct().sorted()+batchFilter).distinct(),!busy){batchFilter=it}
+  AcademyChoice("Class",classFilter,(listOf("All Classes")+records.map{it.optString("class_name")}.filter{it.isNotBlank()}.distinct().sorted()+classFilter).distinct(),!busy){classFilter=it;batchFilter="All Batches"}
+  AcademyChoice("Batch",batchFilter,(listOf("All Batches")+records.filter{classFilter=="All Classes" || it.optString("class_name")==classFilter}.map{it.optString("batch")}.filter{it.isNotBlank()}.distinct().sorted()+batchFilter).distinct(),!busy){batchFilter=it}
   AcademyChoice("Sort By",sort,listOf("Name A–Z","Name Z–A","Student ID","Newest Admission","Oldest Admission"),!busy){sort=it}
+  }
   Row { TextButton(enabled=!busy,onClick={query="";filter="All Students";classFilter="All Classes";batchFilter="All Batches";sort="Name A–Z"}){Text("Clear Filters")};TextButton(enabled=!busy,onClick={busy=true;status="";scope.launch{try{reload()}catch(e:Exception){status="Unable to refresh admissions."}finally{busy=false}}}){Text("Refresh")} }
   Button(enabled=!busy,onClick={reset();form=true}){Text("New Admission")}
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=!compact,onClick={compact=false},label={Text("Cards")});FilterChip(selected=compact,onClick={compact=true},label={Text("Compact List")})}
@@ -80,7 +88,7 @@ fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(Strin
   visible.drop(currentPage*25).take(25).forEach{r->
    ElevatedCard(modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
     ModuleIdentity(r.optString("name"),r.optString("student_code"),StudentAccent,r.optBoolean("active"));if(!compact){Text("Admission Date: ${r.optString("admission_date")}");Text("Guardian: ${r.optString("guardian")} • Phone: ${r.optString("phone")}");Text("Class: ${r.optString("class_name")} • Batch: ${r.optString("batch")}");Text("Fee: ₹${r.optString("monthly_fee")} • ${if(r.optBoolean("active")) "Active" else "Inactive"}")}
-    TextButton(enabled=!busy,onClick={profileId=r.getString("id")}){Text("View Profile")}
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){TextButton(enabled=!busy,onClick={profileId=r.getString("id")}){Text("View Profile")};TextButton(enabled=!busy,onClick={editing=r.getString("id");fields.forEachIndexed{i,k->values[i]=r.optString(k)};active=r.optBoolean("active");form=true}){Text("Edit")}}
    }}
   }
  }

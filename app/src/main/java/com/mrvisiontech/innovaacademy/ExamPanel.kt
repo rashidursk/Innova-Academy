@@ -1,5 +1,7 @@
 package com.mrvisiontech.innovaacademy
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -27,12 +29,12 @@ import java.time.ZoneId
  ExamChoice("Batch",items(opts.optJSONArray("batches")),batch){batch=it};ExamChoice("Subject",items(opts.optJSONArray("subjects")),subject){subject=it}
  OutlinedTextField(title,{title=it},label={Text("Exam Title")},modifier=Modifier.fillMaxWidth())
  OutlinedTextField(day,{day=it},label={Text("Exam Date (YYYY-MM-DD)")})
- OutlinedTextField(full,{full=it},label={Text("Full Marks")});OutlinedTextField(pass,{pass=it},label={Text("Pass Marks")})
+ OutlinedTextField(full,{full=it},label={Text("Full Marks")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(pass,{pass=it},label={Text("Pass Marks")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
  val f=full.toIntOrNull()?:0;val p=pass.toIntOrNull()?:-1
  Button(enabled=!busy&&batch.isNotBlank()&&subject.isNotBlank()&&title.isNotBlank()&&f in 1..10000&&p in 0..f&&runCatching{LocalDate.parse(day)}.isSuccess,onClick={task{call("exam_create",JSONObject().put("p_batch",batch).put("p_subject",subject).put("p_title",title.trim()).put("p_day",day).put("p_full",f).put("p_pass",p));title="";refresh()}}){Text("Create Exam")}
  }
  TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}
- val visible=rows.filter{r->(status=="All"||(status=="Published")==r.optBoolean("published"))&&(batchFilter.isEmpty()||r.optString("batch")==batchFilter)&&listOf("title","batch","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)}}.sortedByDescending{it.optString("exam_day")}
+ val visible=rows.filter{r->(status=="All"||(status=="Published")==r.optBoolean("published"))&&(batchFilter.isEmpty()||r.optString("batch")==batchFilter)&&search.trim().split(Regex("\\s+")).all{term->listOf("title","batch","subject").any{r.optString(it).contains(term,ignoreCase=true)}}}.sortedByDescending{it.optString("exam_day")}
  ModuleSection("Examination Overview")
  ModuleMetrics(listOf(Triple("Total Exams",rows.size.toString(),ExamAccent),Triple("Published",rows.count{it.optBoolean("published")}.toString(),AttendanceAccent)) + if(staff) listOf(Triple("Draft",rows.count{!it.optBoolean("published")}.toString(),TeacherAccent)) else emptyList())
  OutlinedTextField(search,{search=it},label={Text("Search Exam, Batch or Subject")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -51,9 +53,9 @@ import java.time.ZoneId
  val roster=items(r.optJSONArray("roster"));val entered=roster.count{!it.isNull("marks")}
  if(staff){Text("Marks Entered: $entered / ${roster.size}");if(roster.isNotEmpty())LinearProgressIndicator(progress={entered.toFloat()/roster.size},modifier=Modifier.fillMaxWidth());if(published)Text("Passed: ${roster.count{!it.isNull("marks")&&it.optInt("marks")>=minimum}} • Failed: ${roster.count{!it.isNull("marks")&&it.optInt("marks")<minimum}}")}
  roster.filter{it.optString("name").contains(studentSearch.trim(),ignoreCase=true)}.forEach{s->key(s.getString("id")){
- val mark=if(s.isNull("marks"))null else s.getInt("marks");Text(s.optString("name"));if(mark!=null){val pct=100.0*mark/max;val grade=when{mark<minimum->"F";pct>=90->"A+";pct>=80->"A";pct>=60->"B";else->"C"};Text("$mark / $max • ${if(mark>=minimum) "Pass" else "Fail"} • Grade $grade") }else Text("Not entered")
+ val mark=if(s.isNull("marks"))null else s.getInt("marks");Text(s.optString("name"));if(mark!=null){val pct=if(max>0) 100.0*mark/max else 0.0;val grade=when{mark<minimum->"F";pct>=90->"A+";pct>=80->"A";pct>=60->"B";else->"C"};Text("$mark / $max • ${String.format(java.util.Locale.ROOT,"%.1f",pct)}% • ${if(mark>=minimum) "Pass" else "Fail"} • Grade $grade") }else Text("Not entered")
  if(published&&mark!=null)ReportCardExport(rows,s,r.optString("batch"),demo)
- if(staff&&!published&&!demo){var value by remember(mark){mutableStateOf(mark?.toString()?:"")};OutlinedTextField(value,{value=it},label={Text("Marks")});Button(enabled=!busy&&(value.toIntOrNull()?:-1) in 0..max,onClick={task{call("exam_mark",JSONObject().put("p_exam",r.getString("id")).put("p_student",s.getString("id")).put("p_marks",value.toInt()));refresh()}}){Text("Save Marks")}}
+ if(staff&&!published&&!demo){var value by remember(mark){mutableStateOf(mark?.toString()?:"")};OutlinedTextField(value,{value=it},label={Text("Marks")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));Button(enabled=!busy&&(value.toIntOrNull()?:-1) in 0..max,onClick={task{call("exam_mark",JSONObject().put("p_exam",r.getString("id")).put("p_student",s.getString("id")).put("p_marks",value.toInt()));refresh()}}){Text("Save Marks")}}
  }}
  if(role=="admin"&&!published&&!demo){var confirm by remember{mutableStateOf(false)};Button(enabled=!busy&&roster.isNotEmpty()&&entered==roster.size,onClick={confirm=true}){Text("Publish Results")};if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Publish Permanently?")},text={Text("All active roster marks must be entered. Published marks cannot be edited.")},confirmButton={TextButton(onClick={confirm=false;task{call("exam_publish",JSONObject().put("p_exam",r.getString("id")));refresh()}}){Text("Publish")}},dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})}
  }}}}

@@ -31,6 +31,7 @@ import java.util.Locale
  var msg by remember{mutableStateOf("")}
  var stale by remember{mutableStateOf(false)}
  var loaded by remember{mutableStateOf(false)}
+ var batchesLoaded by remember(role,demo){mutableStateOf(false)}
  var batch by remember{mutableStateOf("")}
  var title by remember{mutableStateOf("")}
  var body by remember{mutableStateOf("")}
@@ -55,7 +56,7 @@ import java.util.Locale
  }
  suspend fun refresh(loadBatches:Boolean=false){
   try{rows=items(JSONArray(call("notice_list")));loaded=true;stale=false
-   if(staff&&loadBatches)batches=items(JSONArray(call("attendance_batches")))
+   if(staff&&loadBatches){batches=items(JSONArray(call("attendance_batches")));batchesLoaded=true}
   }catch(e:CancellationException){throw e}catch(e:Exception){stale=true;throw e}
  }
  fun task(action:suspend ()->Unit){
@@ -65,12 +66,13 @@ import java.util.Locale
  }
  LaunchedEffect(role,demo,foreground){
   if(!demo&&foreground){
+   var failures=0
    while(isActive){
     if(!busy){
      busy=true
-     try{refresh(!loaded||batches.isEmpty())}catch(e:CancellationException){throw e}catch(e:Exception){stale=true}finally{busy=false}
+     try{refresh(!batchesLoaded);failures=0}catch(e:CancellationException){throw e}catch(e:Exception){stale=true;failures=(failures+1).coerceAtMost(3)}finally{busy=false}
     }
-    delay(60000L)
+    delay(if(failures==0) 90000L else (90000L * (1L shl failures)).coerceAtMost(300000L))
    }
   }
  }

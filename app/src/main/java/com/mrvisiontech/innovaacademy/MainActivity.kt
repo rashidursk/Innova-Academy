@@ -128,12 +128,23 @@ class MainActivity : ComponentActivity() {
   }
   var confirmExit by remember { mutableStateOf(false) }
   var tab by rememberSaveable { mutableStateOf("Home") }
-  var moduleSearch by rememberSaveable(role) { mutableStateOf("") }
-  BackHandler { when { confirmExit -> confirmExit=false; about -> about=false; demoPicker -> demoPicker=false; recoveryMode.isNotEmpty() -> recoveryMode=""; selected.isNotEmpty() -> selected=""; config -> config=false; tab!="Home" -> tab="Home"; else -> confirmExit=true } }
+  var moduleSearch by remember(role,demo) { mutableStateOf("") }
+  var recentModules by remember(role,demo) { mutableStateOf(emptyList<String>()) }
+  BackHandler { when { confirmExit -> confirmExit=false; about -> about=false; demoPicker -> demoPicker=false; recoveryMode.isNotEmpty() -> recoveryMode=""; selected.isNotEmpty() -> selected=""; config -> config=false; tab=="Modules" && moduleSearch.isNotBlank() -> moduleSearch=""; tab!="Home" -> tab="Home"; else -> confirmExit=true } }
   fun tr(a:String,b:String)=if(bn) a else b
   LaunchedEffect(bn,theme){prefs.edit().putBoolean("bn",bn).putString("theme",theme).apply()}
   fun label(m:String)=if(!bn)m else mapOf("Home" to "হোম","Modules" to "মডিউল","Notices" to "বিজ্ঞপ্তি","Profile" to "প্রোফাইল","Class Routine" to "ক্লাস রুটিন","Attendance" to "উপস্থিতি","Homework" to "বাড়ির কাজ","Study Materials" to "পাঠ্যসামগ্রী","Document Library" to "ডকুমেন্ট লাইব্রেরি","Results" to "ফলাফল","Online MCQ" to "অনলাইন পরীক্ষা","Fees" to "ফি","My Batches" to "আমার ব্যাচ","My Children" to "আমার সন্তান","Attendance Entry" to "উপস্থিতি নথিভুক্ত","Marks Entry" to "নম্বর এন্ট্রি","Teacher Feedback" to "শিক্ষকের মতামত","Admissions" to "ভর্তি","Students" to "ছাত্রছাত্রী","Teachers" to "শিক্ষক","Guardians" to "অভিভাবক","Classes" to "শ্রেণি","Subjects" to "বিষয়","Batches" to "ব্যাচ","Reports" to "রিপোর্ট","ID Cards" to "পরিচয়পত্র","Accounts" to "অ্যাকাউন্ট","Academy Settings" to "প্রতিষ্ঠানের সেটিংস","Exams" to "পরীক্ষা","admin" to "প্রশাসক","student" to "ছাত্র","teacher" to "শিক্ষক","guardian" to "অভিভাবক")[m] ?: m
   val menus = mapOf("student" to listOf("Class Routine","Attendance","Homework","Study Materials","Document Library","Results","Online MCQ","Fees"),"teacher" to listOf("Class Routine","My Batches","Attendance Entry","Homework","Marks Entry","Online MCQ","Study Materials","Document Library"),"guardian" to listOf("Class Routine","My Children","Attendance","Results","Online MCQ","Fees","Homework","Study Materials","Document Library","Teacher Feedback"),"admin" to listOf("Class Routine","Admissions","Students","Teachers","Guardians","Classes","Subjects","Batches","Attendance Entry","Attendance","Fees","Homework","Study Materials","Document Library","Reports","ID Cards","Notices","Accounts","Academy Settings","Exams","Online MCQ"))
+  val searchableModules=menus[role].orEmpty()
+  LaunchedEffect(role,demo,selected) {
+   if(selected in searchableModules) recentModules=(listOf(selected)+recentModules).distinct().take(4)
+  }
+  val searchTerms=moduleSearch.trim().split(Regex("\\s+")).filter{it.isNotBlank()}
+  val matchingModules=searchableModules.filter { m ->
+   val aliases=when(m){"Students"->"student directory pupil name id ছাত্র শিক্ষার্থী";"Fees"->"payment receipt dues টাকা রসিদ বেতন";"Admissions"->"enrollment ভর্তি";"Class Routine"->"schedule timetable সময়সূচি";"Document Library"->"pdf files documents ফাইল";"Online MCQ"->"quiz test পরীক্ষা";else->""}
+   val haystack="$m ${label(m)} $aliases"
+   searchTerms.all{haystack.contains(it,true)}
+  }
   val defaultQuick=when(role){"admin"->listOf("Admissions","Attendance Entry","Fees","Notices","Exams","Reports");"teacher"->listOf("Class Routine","Attendance Entry","Homework","Marks Entry");"guardian"->listOf("Attendance","Results","Fees","Homework");else->listOf("Class Routine","Homework","Results","Online MCQ")}
   val quickOptions=(menus[role].orEmpty().filter{it!="Teacher Feedback"}+"Notices").distinct()
   val prefScope="dashboard_${role}_${if(demo) "demo" else "live"}"
@@ -206,8 +217,16 @@ class MainActivity : ComponentActivity() {
       Text(tr("দ্রুত কাজ","Quick Actions"),style=MaterialTheme.typography.titleMedium)
      }
 
+     if(tab=="Home") OutlinedButton(onClick={moduleSearch="";tab="Modules"},modifier=Modifier.fillMaxWidth()){Icon(Icons.Filled.Search,null);Spacer(Modifier.width(8.dp));Text(tr("মডিউল খুঁজুন","Search Modules"))}
      if(tab=="Modules") OutlinedTextField(moduleSearch,{moduleSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(16.dp),label={Text(tr("মডিউল খুঁজুন","Search Modules"))},leadingIcon={Icon(Icons.Filled.Search,null)},trailingIcon={if(moduleSearch.isNotEmpty()) IconButton(onClick={moduleSearch=""}){Icon(Icons.Filled.Close,tr("খোঁজ মুছুন","Clear Search"))}})
-     val visible=if(tab=="Home") quick else menus[role].orEmpty().filter{it.contains(moduleSearch.trim(),true)||label(it).contains(moduleSearch.trim(),true)}
+     if(tab=="Modules" && moduleSearch.isBlank() && recentModules.isNotEmpty()) {
+      Text(tr("সম্প্রতি ব্যবহৃত","Recent Modules"),style=MaterialTheme.typography.titleMedium)
+      recentModules.filter{it in searchableModules}.forEach { m ->
+       OutlinedButton(onClick={selected=m},modifier=Modifier.fillMaxWidth()){Icon(moduleIcon(m),null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(label(m),modifier=Modifier.weight(1f))}
+      }
+     }
+     if(tab=="Modules" && moduleSearch.isNotBlank()) Text(tr("ফলাফল: ","Results: ")+matchingModules.size,style=MaterialTheme.typography.labelMedium)
+     val visible=if(tab=="Home") quick else matchingModules
      if(visible.isEmpty()) AcademyStatus(tr("কোনো মডিউল নেই","No Modules"),if(tab=="Home") tr("প্রোফাইল থেকে দ্রুত কাজ নির্বাচন করুন","Choose Quick Actions in Profile") else tr("অন্য শব্দ দিয়ে খুঁজুন","Try Another Search"),false)
      val groups=if(tab=="Home") listOf("" to visible) else listOf(
        tr("মানুষ ও অ্যাকাউন্ট","People & Accounts") to listOf("Admissions","Students","Teachers","Guardians","Accounts","My Children","My Batches"),

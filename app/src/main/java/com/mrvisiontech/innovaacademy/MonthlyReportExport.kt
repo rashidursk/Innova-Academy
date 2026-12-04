@@ -29,7 +29,7 @@ private fun drawMonthly(context:android.content.Context,c:Canvas,r:MonthlySnapsh
    text(label,44f,top+16f,width=330f);text(value,385f,top+16f,12f,DocumentStyle.ink,true,165f)
   }
  }
- fun v(k:String)=r.values[k]?:"—"
+ fun v(k:String):String { val raw=r.values[k]?:"—"; return if(k in listOf("charged","discount","paid","due")) raw.toBigDecimalOrNull()?.let{String.format(java.util.Locale.ENGLISH,"%,.2f",it)}?:raw else raw }
  c.drawColor(Color.WHITE);DocumentStyle.header(context,c,if(r.demo)"MONTHLY REPORT - DEMO" else "MONTHLY PERFORMANCE REPORT",104f)
  text("Reporting Month: ${r.month}",32f,132f,16f,bold=true)
  text("Directory counts are current, not historical month-end totals.",32f,153f,10f,DocumentStyle.muted)
@@ -39,6 +39,8 @@ private fun drawMonthly(context:android.content.Context,c:Canvas,r:MonthlySnapsh
  section("EXAMINATION SUMMARY",548f,Color.rgb(81,69,181),listOf("Exams" to v("exams"),"Published Exams" to v("published")))
  text("Payments reflect all payments against charges for the selected month.",32f,654f,10f,DocumentStyle.muted)
  text("Attendance counts are records, not unique students.",32f,670f,10f,DocumentStyle.muted)
+ val total=listOf("present","late","absent","leave").sumOf{r.values[it]?.toIntOrNull()?:0}
+ if(total>0)text("Present or Late: "+String.format(java.util.Locale.ENGLISH,"%.1f%%",100.0*((r.values["present"]?.toIntOrNull()?:0)+(r.values["late"]?.toIntOrNull()?:0))/total),32f,688f,11f,DocumentStyle.ink,true)
  if(r.demo)text("DEMO DATA — NOT AN OFFICIAL REPORT",32f,708f,14f,Color.rgb(170,35,35),true)
  DocumentStyle.footer(c,"1 / 1")
 }

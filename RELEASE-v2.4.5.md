@@ -1,0 +1,1 @@
+Monthly reports: distinct metric colors, two-decimal currency, fee recovery against selected month charges, present-or-late rate, PDF formatting, export state keyed by month. No SQL changes. Android build and runtime tests pending.

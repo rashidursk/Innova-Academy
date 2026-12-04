@@ -68,8 +68,9 @@ import androidx.compose.ui.unit.dp
  }
  val accents=listOf(RoutineAccent,StudentAccent,TeacherAccent,AttendanceAccent,FeeAccent,McqAccent)
  var teacherFilter by remember{mutableStateOf("")}
+ var subjectFilter by remember{mutableStateOf("")}
 
- val visible=rows.filter{r->(!today||r.optInt("weekday")==currentDay)&&(filterDay==0||r.optInt("weekday")==filterDay)&&(batchFilter.isEmpty()||r.optString("batch")==batchFilter)&&(teacherFilter.isEmpty()||r.optString("teacher")==teacherFilter)&&(status=="All"||(status=="Cancelled")==r.optBoolean("cancelled"))&&listOf("batch","teacher","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)}}.sortedWith(compareBy<JSONObject>{it.optInt("weekday")}.thenBy{it.optString("starts")})
+ val visible=rows.filter{r->(!today||r.optInt("weekday")==currentDay)&&(filterDay==0||r.optInt("weekday")==filterDay)&&(batchFilter.isEmpty()||r.optString("batch")==batchFilter)&&(teacherFilter.isEmpty()||r.optString("teacher")==teacherFilter)&&(subjectFilter.isEmpty()||r.optString("subject")==subjectFilter)&&(status=="All"||(status=="Cancelled")==r.optBoolean("cancelled"))&&listOf("batch","teacher","subject").any{r.optString(it).contains(search.trim(),ignoreCase=true)}}.sortedWith(compareBy<JSONObject>{it.optInt("weekday")}.thenBy{it.optString("starts")})
  ModuleSection("Weekly Overview")
  val nextClass=rows.filter{timing(it)=="Upcoming"}.minByOrNull{it.optString("starts")}
  nextClass?.let{r->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text("Next Class Today",style=MaterialTheme.typography.labelMedium);Text("${r.optString("starts").take(5)} • ${r.optString("subject")}",style=MaterialTheme.typography.titleMedium);Text(r.optString("batch"))}}}
@@ -80,8 +81,9 @@ import androidx.compose.ui.unit.dp
  RoutineChoice("Weekday",listOf(JSONObject().put("id","0").put("name","All Days"))+days.mapIndexed{i,d->JSONObject().put("id",(i+1).toString()).put("name",d)},filterDay.toString(),true){filterDay=it.toInt();today=false}
  RoutineChoice("Batch Filter",listOf(JSONObject().put("id","").put("name","All Batches"))+rows.map{it.optString("batch")}.distinct().sorted().map{JSONObject().put("id",it).put("name",it)},batchFilter,true){batchFilter=it}
  RoutineChoice("Teacher Filter",listOf(JSONObject().put("id","").put("name","All Teachers"))+rows.map{it.optString("teacher")}.filter{it.isNotBlank()}.distinct().sorted().map{JSONObject().put("id",it).put("name",it)},teacherFilter,true){teacherFilter=it}
+ RoutineChoice("Subject Filter",listOf(JSONObject().put("id","").put("name","All Subjects"))+rows.map{it.optString("subject")}.filter{it.isNotBlank()}.distinct().sorted().map{JSONObject().put("id",it).put("name",it)},subjectFilter,true){subjectFilter=it}
  RoutineChoice("Status",listOf("All","Scheduled","Cancelled").map{JSONObject().put("id",it).put("name",it)},status,true){status=it}
- TextButton(onClick={search="";filterDay=0;today=false;status="All";batchFilter="";teacherFilter=""}){Text("Reset Filters")}
+ TextButton(onClick={search="";filterDay=0;today=false;status="All";batchFilter="";teacherFilter="";subjectFilter=""}){Text("Reset Filters")}
  Text("Showing ${visible.size} of ${rows.size} Weekly Slots")
  FinancialPdfExport("Weekly Routine",listOf("Filtered weekly slots • Asia/Kolkata"),visible.map{r->"${days.getOrElse(r.optInt("weekday")-1){"Unknown Day"}} | ${r.optString("starts").take(5)} – ${r.optString("ends").take(5)} | ${r.optString("subject")} | ${r.optString("batch")} | ${r.optString("teacher")} | ${if(r.optBoolean("cancelled")) "Cancelled" else "Scheduled"}"},busy,financial=false,recordLabel="Routine records")
  if(visible.isEmpty()&&!busy)Text("No Classes Match These Filters")

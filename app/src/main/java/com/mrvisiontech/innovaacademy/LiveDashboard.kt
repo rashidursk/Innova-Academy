@@ -21,24 +21,27 @@ import java.util.Date
 
 @Composable internal fun LiveDashboard(role:String,bn:Boolean,token:String,host:String,cache:DashboardCache,api:(String,String?)->String){
  fun tr(b:String,e:String)=if(bn)b else e
- var data by remember(role){mutableStateOf<JSONObject?>(null)}
- var cached by remember(role,host){mutableStateOf(false)}
- var busy by remember(role){mutableStateOf(true)}
- var failed by remember(role){mutableStateOf(false)}
+ val online = rememberValidatedNetwork()
+ val account = remember(token) { runCatching { JSONObject(String(android.util.Base64.decode(token.split(".")[1],android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP),Charsets.UTF_8)).getString("sub") }.getOrDefault(token) }
+ var data by remember(role,host,account){mutableStateOf<JSONObject?>(null)}
+ var cached by remember(role,host,account){mutableStateOf(false)}
+ var busy by remember(role,host,account){mutableStateOf(true)}
+ var failed by remember(role,host,account){mutableStateOf(false)}
  var refresh by remember{mutableIntStateOf(0)}
  val owner=LocalLifecycleOwner.current
  var foreground by remember(owner){mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
- var lastSync by remember(role){mutableStateOf<Long?>(null)}
+ var lastSync by remember(role,host,account){mutableStateOf<Long?>(null)}
  DisposableEffect(owner){
   val observer=LifecycleEventObserver{_,_->foreground=owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}
   owner.lifecycle.addObserver(observer)
   onDispose{owner.lifecycle.removeObserver(observer)}
  }
- LaunchedEffect(role,token,refresh,foreground){
+ LaunchedEffect(role,host,token,refresh,foreground,online){
   if(!foreground || token.isBlank()){busy=false;return@LaunchedEffect}
   if(data==null){
    withContext(Dispatchers.IO){cache.read(host,role,token)}?.let { data=it.getJSONObject("metrics");lastSync=it.getLong("time");cached=true }
   }
+  if(!online){busy=false;cached=data!=null;failed=false;return@LaunchedEffect}
   var failures=0
   while(isActive){
    busy=true;failed=false
@@ -47,15 +50,19 @@ import java.util.Date
     val now=System.currentTimeMillis()
     lastSync=now;cached=false;failures=0
     data?.let{metrics->withContext(Dispatchers.IO){cache.save(host,role,token,metrics,now)}}
-   }catch(e:CancellationException){throw e}catch(e:Exception){failed=true;failures=(failures+1).coerceAtMost(4)}finally{busy=false}
-   delay(if(failed) (30000L shl (failures-1).coerceAtLeast(0)).coerceAtMost(240000L) else 60000L)
+   }catch(e:CancellationException){throw e}catch(e:Exception){
+    failed=true;cached=data!=null;failures=(failures+1).coerceAtMost(4)
+    if(e is HttpFailure && e.status in listOf(401,403)){data=null;lastSync=null;cached=false;withContext(Dispatchers.IO){cache.clear()};return@LaunchedEffect}
+   }finally{busy=false}
+   delay(if(failed) (30000L shl (failures-1).coerceAtLeast(0)).coerceAtMost(240000L) else 90000L)
   }
  }
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(tr("লাইভ তথ্য","Live Overview"),style=MaterialTheme.typography.titleMedium);TextButton(onClick={refresh++},enabled=!busy&&foreground){Text(tr("রিফ্রেশ","Refresh"))}}
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(tr("লাইভ তথ্য","Live Overview"),style=MaterialTheme.typography.titleMedium);TextButton(onClick={refresh++},enabled=!busy&&foreground&&online){Text(tr("রিফ্রেশ","Refresh"))}}
+ Text(if(online) tr("ইন্টারনেট সংযুক্ত","Online") else tr("অফলাইন — সংরক্ষিত তথ্য","Offline — saved data only"),style=MaterialTheme.typography.labelMedium,color=if(online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
  if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
- lastSync?.let{Text(tr("শেষ আপডেট: ","Last Synced: ")+DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)),style=MaterialTheme.typography.labelSmall)}
+ lastSync?.let{Text(tr("শেষ আপডেট: ","Last Synced: ")+DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(it)),style=MaterialTheme.typography.labelSmall)}
  if(cached) Text(tr("সংরক্ষিত তথ্য — লাইভ নয়","Cached data — not live"),color=MaterialTheme.colorScheme.tertiary)
- if(failed) AcademyStatus(tr("সংযোগ সমস্যা","Connection Problem"),tr("আপডেট ব্যর্থ। পূর্বের তথ্য পুরোনো হতে পারে।","Sync failed. Previous data may be outdated."),true,if(foreground&&!busy) {{refresh++}} else null)
+ if(failed) AcademyStatus(tr("সংযোগ সমস্যা","Connection Problem"),tr("আপডেট ব্যর্থ। পূর্বের তথ্য পুরোনো হতে পারে।","Sync failed. Previous data may be outdated."),true,if(foreground&&!busy&&online) {{refresh++}} else null)
  data?.let{d->
   val total=listOf("present","late","absent","leave").sumOf{d.optLong(it)}
   val attendance=if(total==0L) "—" else "${((d.optLong("present")+d.optLong("late"))*100.0/total).toInt()}%"
