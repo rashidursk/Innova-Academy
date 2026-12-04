@@ -1,0 +1,1 @@
+v2.5.5 UI update: collapsible library upload and manual account linking, fee status metrics and compact payment actions, report attendance metrics and month validation. No SQL changes. Android build and runtime tests pending.

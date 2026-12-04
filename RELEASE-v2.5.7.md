@@ -1,0 +1,1 @@
+Cumulative academic UI update from v2.5.5. Compact classroom header, collapsible creation forms, attendance and homework date pickers, readable MCQ schedule, compact loading and library cards. No database or signing changes. Android build and device testing pending.

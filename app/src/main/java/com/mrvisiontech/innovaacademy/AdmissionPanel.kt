@@ -45,7 +45,7 @@ fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(Strin
  if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Discard Changes?")},text={Text("Unsaved admission details will be lost.")},confirmButton={TextButton(onClick={confirm=false;reset();form=false}){Text("Discard")}},dismissButton={TextButton(onClick={confirm=false}){Text("Continue Editing")}})
  if(demo) Text("Demo only • Records disappear when this panel closes")
  if(form){
-  fields.forEachIndexed { i,_ -> if(i==0) ModuleSection("Personal Details"); if(i==3) ModuleSection("Academic Details"); if(i==6) ModuleSection("Fee & Status"); if(i==5) AcademyDateField(values[i],!busy){values[i]=it} else if(demo && i in 3..4) AcademyChoice(labels[i],values[i],if(i==3) listOf("VI","VII","VIII","IX","X") else listOf("Morning","Evening"),!busy){values[i]=it} else OutlinedTextField(values[i],{values[i]=it},label={Text(labels[i])},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy) }
+  fields.forEachIndexed { i,_ -> if(i==0) ModuleSection("Personal Details"); if(i==3) ModuleSection("Academic Details"); if(i==6) ModuleSection("Fee & Status"); if(i==5) AcademyDateField(values[i],!busy){values[i]=it} else if(demo && i in 3..4) AcademyChoice(labels[i],values[i],if(i==3) listOf("VI","VII","VIII","IX","X") else listOf("Morning","Evening"),!busy){values[i]=it} else OutlinedTextField(values[i],{values[i]=it},label={Text(labels[i])},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f))) }
   Row { Checkbox(active,{active=it},enabled=!busy);Text("Active Student") }
   Button(enabled=!busy,onClick={
    val fee=values[6].toBigDecimalOrNull();val date=runCatching{LocalDate.parse(values[5])}.getOrNull()
@@ -63,7 +63,7 @@ fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(Strin
  }else{
   val visible=remember(records,query,filter,classFilter,batchFilter,sort){records.filter{r->studentRecordMatches(r,query,listOf("name","student_code","guardian","class_name","batch","phone")) && (filter=="All Students" || r.optBoolean("active")== (filter=="Active Students")) && (classFilter=="All Classes" || r.optString("class_name")==classFilter) && (batchFilter=="All Batches" || r.optString("batch")==batchFilter)}.let{items->when(sort){"Newest Admission"->items.sortedByDescending{it.optString("admission_date")};"Oldest Admission"->items.sortedBy{it.optString("admission_date")};"Name Z–A"->items.sortedByDescending{it.optString("name").lowercase()};"Student ID"->items.sortedBy{it.optString("student_code")};else->items.sortedBy{it.optString("name").lowercase()}}}}
   ModuleMetrics(listOf(Triple("Loaded Students",records.size.toString(),StudentAccent),Triple("Active",records.count{it.optBoolean("active")}.toString(),AttendanceAccent),Triple("Inactive",records.count{!it.optBoolean("active")}.toString(),GuardianAccent)))
-  OutlinedTextField(query,{query=it},label={Text("Search Name, ID, Class or Phone")},modifier=Modifier.fillMaxWidth(),singleLine=true,leadingIcon={Icon(Icons.Filled.Search,null)},trailingIcon={if(query.isNotEmpty()) IconButton(onClick={query=""}){Icon(Icons.Filled.Close,"Clear Search")}})
+  OutlinedTextField(query,{query=it},label={Text("Search Name, ID, Class or Phone")},modifier=Modifier.fillMaxWidth(),singleLine=true,leadingIcon={Icon(Icons.Filled.Search,null)},trailingIcon={if(query.isNotEmpty()) IconButton(onClick={query=""}){Icon(Icons.Filled.Close,"Clear Search")}},shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
   TextButton(onClick={showFilters=!showFilters}){Text(if(showFilters) "Hide Filters" else "Show Filters") }
   Text("$filter • $classFilter • $batchFilter",style=MaterialTheme.typography.bodySmall)
   if(showFilters){
@@ -86,8 +86,8 @@ fun AdmissionPanel(demo:Boolean, initialForm:Boolean, close:()->Unit, api:(Strin
    TextButton(enabled=currentPage<lastPage,onClick={page=currentPage+1}){Text("Next")}
   }
   visible.drop(currentPage*25).take(25).forEach{r->
-   ElevatedCard(modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
-    ModuleIdentity(r.optString("name"),r.optString("student_code"),StudentAccent,r.optBoolean("active"));if(!compact){Text("Admission Date: ${r.optString("admission_date")}");Text("Guardian: ${r.optString("guardian")} • Phone: ${r.optString("phone")}");Text("Class: ${r.optString("class_name")} • Batch: ${r.optString("batch")}");Text("Fee: ₹${r.optString("monthly_fee")} • ${if(r.optBoolean("active")) "Active" else "Inactive"}")}
+   ElevatedCard(modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(9.dp)){
+    ModuleIdentity(r.optString("name"),r.optString("student_code"),StudentAccent,r.optBoolean("active"));if(!compact){Text("Admission Date: ${r.optString("admission_date")}");Text("Guardian: ${r.optString("guardian")} • Phone: ${r.optString("phone")}");Text("Class: ${r.optString("class_name")} • Batch: ${r.optString("batch")}");Text("Fee: ${displayMoney(r.optString("monthly_fee"))}",style=MaterialTheme.typography.bodyMedium)}
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){TextButton(enabled=!busy,onClick={profileId=r.getString("id")}){Text("View Profile")};TextButton(enabled=!busy,onClick={editing=r.getString("id");fields.forEachIndexed{i,k->values[i]=r.optString(k)};active=r.optBoolean("active");form=true}){Text("Edit")}}
    }}
   }

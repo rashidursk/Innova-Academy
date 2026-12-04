@@ -23,8 +23,8 @@ internal fun PasswordChangeDialog(bn:Boolean,host:String,key:String,token:String
  fun tr(a:String,b:String)=if(bn)a else b
  AlertDialog(onDismissRequest={if(!busy)onClose()},title={Text(tr("পাসওয়ার্ড পরিবর্তন","Change Password"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
   Text(tr("কমপক্ষে ৮ অক্ষর।","At least 8 characters."))
-  OutlinedTextField(next,{next=it},label={Text(tr("নতুন পাসওয়ার্ড","New Password"))},singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
-  OutlinedTextField(confirm,{confirm=it},label={Text(tr("আবার লিখুন","Confirm Password"))},singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+  OutlinedTextField(next,{next=it},label={Text(tr("নতুন পাসওয়ার্ড","New Password"))},singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+  OutlinedTextField(confirm,{confirm=it},label={Text(tr("আবার লিখুন","Confirm Password"))},singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
   if(error.isNotEmpty()) Text(error,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(enabled=!busy && next.length>=8 && next==confirm && email.isNotBlank(),onClick={
   busy=true;error="";val replacement=next

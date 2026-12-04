@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
  RoutineChoice("Teacher",items(options.optJSONArray("teachers")),teacher,!busy){teacher=it}
  RoutineChoice("Subject",items(options.optJSONArray("subjects")),subject,!busy){subject=it}
  RoutineChoice("Day",days.mapIndexed{i,d->JSONObject().put("id",(i+1).toString()).put("name",d)},day.toString(),!busy){day=it.toInt()}
- OutlinedTextField(start,{start=it},label={Text("Start (HH:mm)")},enabled=!busy);OutlinedTextField(end,{end=it},label={Text("End (HH:mm)")},enabled=!busy)
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){ScheduleTime("Start",start,!busy,Modifier.weight(1f)){start=it};ScheduleTime("End",end,!busy,Modifier.weight(1f)){end=it}}
  Row{Checkbox(cancelled,{cancelled=it},enabled=!busy);Text("Cancel Weekly Slot")}
  Button(enabled=!busy&&listOf(batch,teacher,subject).all{it.isNotBlank()}&&runCatching{LocalTime.parse(start)<LocalTime.parse(end)}.getOrDefault(false),onClick={task{call("save_routine",JSONObject().put("p_id",if(id.isEmpty())JSONObject.NULL else id).put("p_batch",batch).put("p_teacher",teacher).put("p_subject",subject).put("p_day",day).put("p_start",start).put("p_end",end).put("p_cancel",cancelled));refresh();id="";cancelled=false;msg="Routine saved"}}){Text("Save routine")}
  TextButton(enabled=!busy,onClick={id="";cancelled=false}){Text("New slot")}
@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.dp
  nextClass?.let{r->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text("Next Class Today",style=MaterialTheme.typography.labelMedium);Text("${r.optString("starts").take(5)} • ${r.optString("subject")}",style=MaterialTheme.typography.titleMedium);Text(r.optString("batch"))}}}
 
  ModuleMetrics(listOf(Triple("Scheduled",rows.count{!it.optBoolean("cancelled")}.toString(),RoutineAccent),Triple("Cancelled",rows.count{it.optBoolean("cancelled")}.toString(),GuardianAccent),Triple("Today’s Classes",rows.count{it.optInt("weekday")==currentDay&&!it.optBoolean("cancelled")}.toString(),AttendanceAccent)))
- OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),label={Text("Search Batch, Subject or Teacher")},singleLine=true)
+ OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),label={Text("Search Batch, Subject or Teacher")},singleLine=true,shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  Row{FilterChip(today,{today=!today;if(today)filterDay=0},label={Text("Today Only")});TextButton(enabled=!busy&&!demo,onClick={task{refresh()}}){Text("Refresh")}}
  RoutineChoice("Weekday",listOf(JSONObject().put("id","0").put("name","All Days"))+days.mapIndexed{i,d->JSONObject().put("id",(i+1).toString()).put("name",d)},filterDay.toString(),true){filterDay=it.toInt();today=false}
  RoutineChoice("Batch Filter",listOf(JSONObject().put("id","").put("name","All Batches"))+rows.map{it.optString("batch")}.distinct().sorted().map{JSONObject().put("id",it).put("name",it)},batchFilter,true){batchFilter=it}

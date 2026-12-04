@@ -8,6 +8,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import android.util.Base64
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -157,32 +162,35 @@ class MainActivity : ComponentActivity() {
   LaunchedEffect(prefScope,dashboardLayout,showActivity,showWelcome,quick){if(role.isNotEmpty())prefs.edit().putString("${prefScope}_layout",dashboardLayout).putBoolean("${prefScope}_activity",showActivity).putBoolean("${prefScope}_welcome",showWelcome).putString("${prefScope}_quick",quick.joinToString("|")).apply()}
   val dark = theme=="Dark" || (theme=="System" && isSystemInDarkTheme())
   val view=LocalView.current
+  val tabScroll = remember(role, demo) { mutableMapOf<String, ScrollState>() }
+  val pageAlpha = remember(role, selected, tab) { Animatable(if(role.isEmpty()) 1f else 0.85f) }
+  LaunchedEffect(pageAlpha) { pageAlpha.animateTo(1f, tween(150)) }
   SideEffect { WindowCompat.getInsetsController(window,view).isAppearanceLightStatusBars=!dark; WindowCompat.getInsetsController(window,view).isAppearanceLightNavigationBars=!dark }
   MaterialTheme(typography=Typography(titleMedium=androidx.compose.ui.text.TextStyle(fontSize=16.sp,lineHeight=23.sp,fontWeight=FontWeight.SemiBold),bodyMedium=androidx.compose.ui.text.TextStyle(fontSize=14.sp,lineHeight=21.sp),labelSmall=androidx.compose.ui.text.TextStyle(fontSize=11.sp,lineHeight=16.sp)), shapes=Shapes(small=RoundedCornerShape(10.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(22.dp)), colorScheme=if(dark) darkColorScheme(primary=palette.dark,onPrimary=Color(0xFF171717),primaryContainer=palette.primary,onPrimaryContainer=Color.White,secondaryContainer=palette.primary,onSecondaryContainer=Color.White,surfaceContainer=palette.dark.copy(alpha=0.12f).compositeOver(Color(0xFF141414)),background=Color(0xFF101715),surface=Color(0xFF141C19)) else lightColorScheme(primary=palette.primary,onPrimary=Color.White,primaryContainer=palette.light,onPrimaryContainer=Color(0xFF17231E),secondaryContainer=palette.light,onSecondaryContainer=palette.primary,background=palette.light.copy(alpha=0.35f).compositeOver(Color.White),surface=palette.light.copy(alpha=0.25f).compositeOver(Color.White),surfaceContainer=palette.light)) {
    if(!introFinished) { AcademyAnimatedIntro { introFinished=true }; return@MaterialTheme }
    if(restoring) { AcademySessionLoader(tr("সেশন পুনরুদ্ধার হচ্ছে…","Restoring Session…"), dark); return@MaterialTheme }
    Surface(modifier=Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){ AcademyBrand(Modifier.size(44.dp)); Column(Modifier.weight(1f)){Text("INNOVA ACADEMY",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("Learn • Grow • Succeed",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}; TextButton(onClick={bn=!bn}){Text(if(bn) "EN" else "বাংলা")} }
-    key(role,selected,tab) { Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=16.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    key(role,selected,tab) { val scroll = if(role.isNotEmpty() && selected.isEmpty()) remember { tabScroll.getOrPut(tab) { ScrollState(0) } } else rememberScrollState(); Column(Modifier.weight(1f).fillMaxWidth().clipToBounds().graphicsLayer { alpha=pageAlpha.value }.padding(horizontal=16.dp).verticalScroll(scroll).padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
 
     
     if(role.isEmpty() && config) Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) { listOf("System","Light","Dark").forEach { t -> FilterChip(selected=theme==t,onClick={theme=t},label={Text(t)}) } }
     if(confirmExit) AlertDialog(onDismissRequest={confirmExit=false},title={Text(tr("অ্যাপ বন্ধ করবেন?","Exit App?"))},text={Text(tr("আপনি কি অ্যাপ থেকে বের হতে চান?","Do you want to close INNOVA ACADEMY?"))},confirmButton={TextButton(onClick={finish()}){Text(tr("বের হন","Exit"))}},dismissButton={TextButton(onClick={confirmExit=false}){Text(tr("বাতিল","Cancel"))}})
     if(about) AlertDialog(onDismissRequest={about=false},title={Text("INNOVA ACADEMY")},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF075985),Color(0xFF006B54))),RoundedCornerShape(20.dp)).padding(20.dp)){Column{AcademyBrand(Modifier.size(88.dp));Text("INNOVA ACADEMY",color=Color.White,fontWeight=FontWeight.Bold);Text("Version ${BuildConfig.VERSION_NAME}",color=Color.White)}};Text("Coaching Management & Learning Platform");HorizontalDivider();Text("Developed by MR VisionTech",fontWeight=FontWeight.Bold);Text("Learn • Grow • Succeed")}},confirmButton={TextButton(onClick={about=false}){Text("OK")}})
     if(role.isEmpty()) {
-     Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF075985),Color(0xFF006B54))),RoundedCornerShape(24.dp)).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-      AcademyBrand(Modifier.size(112.dp))
+     Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF075985),Color(0xFF006B54))),RoundedCornerShape(20.dp)).padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+      Box(Modifier.background(Color.White,RoundedCornerShape(14.dp)).padding(6.dp)){AcademyBrand(Modifier.size(72.dp))}
       Text(tr("স্বাগতম","Welcome Back"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=Color.White)
       Text(tr("আপনার অ্যাকাউন্টে প্রবেশ করুন","Sign in to your academy account"),style=MaterialTheme.typography.bodyMedium,color=Color.White)
      }
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={config=!config}){Icon(Icons.Filled.Settings,null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(config) tr("সেটিংস বন্ধ করুন","Hide Setup") else tr("সার্ভার সেটআপ","Server Setup"))}}
      if(config) {
-     OutlinedTextField(endpoint,{endpoint=it},label={Text("Supabase Project URL")},singleLine=true,modifier=Modifier.fillMaxWidth())
-     OutlinedTextField(key,{key=it},label={Text("Publishable / Anon Key")},singleLine=true,modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(endpoint,{endpoint=it},label={Text("Supabase Project URL")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+     OutlinedTextField(key,{key=it},label={Text("Publishable / Anon Key")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
      TextButton(onClick={if(Regex("https://[a-zA-Z0-9-]+\\.supabase\\.co").matches(endpoint.trim().trimEnd('/')) && validPublicKey(key.trim())){prefs.edit().putString("endpoint",endpoint.trim().trimEnd('/')).putString("key",key.trim()).apply();config=false}else error="Invalid server configuration"}){Text("Save Configuration")}
      }
-     OutlinedTextField(email,{email=it},label={Text(tr("ইমেইল","Email"))},leadingIcon={Icon(Icons.Filled.Email,null)},singleLine=true,modifier=Modifier.fillMaxWidth())
-     OutlinedTextField(password,{password=it},label={Text(tr("পাসওয়ার্ড","Password"))},leadingIcon={Icon(Icons.Filled.Lock,null)},visualTransformation=if(showPassword) VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={IconButton(onClick={showPassword=!showPassword}){Icon(if(showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,if(showPassword) "Hide Password" else "Show Password")}},singleLine=true,modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(email,{email=it},label={Text(tr("ইমেইল","Email"))},leadingIcon={Icon(Icons.Filled.Email,null)},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+     OutlinedTextField(password,{password=it},label={Text(tr("পাসওয়ার্ড","Password"))},leadingIcon={Icon(Icons.Filled.Lock,null)},visualTransformation=if(showPassword) VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={IconButton(onClick={showPassword=!showPassword}){Icon(if(showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,if(showPassword) "Hide Password" else "Show Password")}},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
      Button(enabled=!busy && email.isNotBlank() && password.isNotBlank() && endpoint.isNotBlank() && key.isNotBlank(),onClick={busy=true;error="";val host=endpoint.trim().trimEnd('/');val api=key.trim();val e=email.trim();val p=password;thread { try {
       require(Regex("https://[a-zA-Z0-9-]+\\.supabase\\.co").matches(host)); require(validPublicKey(api))
       val auth=request("$host/auth/v1/token?grant_type=password",api,null,JSONObject().put("email",e).put("password",p).toString())
@@ -205,7 +213,7 @@ class MainActivity : ComponentActivity() {
     } else {
      if(!demo && refreshWarning.isNotEmpty()) AcademyStatus("Session Sync",refreshWarning,true)
      if(selected.isEmpty() && tab!="Profile" && tab!="Notices") {
-     Text(if(tab=="Home") label(role).replaceFirstChar{it.uppercase()}+tr(" ড্যাশবোর্ড"," Dashboard") else tr("সকল মডিউল","All Modules"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+     Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(palette.primary,palette.end)),RoundedCornerShape(16.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){ Icon(moduleIcon(tab),null,tint=Color.White,modifier=Modifier.size(26.dp)); Text(if(tab=="Home") label(role).replaceFirstChar{it.uppercase()}+tr(" ড্যাশবোর্ড"," Dashboard") else tr("সকল মডিউল","All Modules"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=Color.White,modifier=Modifier.weight(1f)) }
      if(tab=="Home") {
       if(showWelcome) Row(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(palette.primary,palette.end)),RoundedCornerShape(18.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
        Icon(moduleIcon(when(role){"admin"->"Accounts";"teacher"->"Teachers";"guardian"->"Guardians";else->"Students"}),null,tint=Color.White,modifier=Modifier.size(32.dp))
@@ -225,7 +233,7 @@ class MainActivity : ComponentActivity() {
      if(tab=="Modules" && moduleSearch.isBlank() && recentModules.isNotEmpty()) {
       Text(tr("সম্প্রতি ব্যবহৃত","Recent Modules"),style=MaterialTheme.typography.titleMedium)
       recentModules.filter{it in searchableModules}.forEach { m ->
-       OutlinedButton(onClick={selected=m},modifier=Modifier.fillMaxWidth()){Icon(moduleIcon(m),null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(label(m),modifier=Modifier.weight(1f))}
+       OutlinedButton(onClick={selected=m},modifier=Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=12.dp,vertical=6.dp)){Icon(moduleIcon(m),null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(label(m),modifier=Modifier.weight(1f))}
       }
      }
      if(tab=="Modules" && moduleSearch.isNotBlank()) Text(tr("ফলাফল: ","Results: ")+matchingModules.size,style=MaterialTheme.typography.labelMedium)
@@ -304,7 +312,7 @@ class MainActivity : ComponentActivity() {
      }
     }; if(role.isEmpty() || tab=="Profile") { HorizontalDivider();TextButton(onClick={about=true}){Text("About • MR VisionTech • v${BuildConfig.VERSION_NAME}")} }
    } }
-   if(role.isNotEmpty() && selected.isEmpty()) NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer,tonalElevation=0.dp) { listOf("Home","Modules","Notices","Profile").forEach { item -> NavigationBarItem(selected=tab==item,onClick={tab=item},icon={Icon(moduleIcon(item),null,modifier=Modifier.size(22.dp))},label={Text(label(item),style=MaterialTheme.typography.labelSmall,maxLines=1)},colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.onSecondaryContainer,selectedTextColor=MaterialTheme.colorScheme.onSurface,indicatorColor=MaterialTheme.colorScheme.secondaryContainer),alwaysShowLabel=true) } }
+   if(role.isNotEmpty() && selected.isEmpty()) NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)) { listOf("Home","Modules","Notices","Profile").forEach { item -> NavigationBarItem(selected=tab==item,onClick={if(tab!=item) tab=item},icon={Icon(moduleIcon(item),null,modifier=Modifier.size(if(tab==item) 24.dp else 22.dp))},label={Text(label(item),style=MaterialTheme.typography.labelSmall,maxLines=1)},colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.onSecondaryContainer,selectedTextColor=MaterialTheme.colorScheme.onSurface,indicatorColor=MaterialTheme.colorScheme.secondaryContainer),alwaysShowLabel=true) } }
    } }
   }
  }
@@ -332,14 +340,21 @@ class MainActivity : ComponentActivity() {
 private fun moduleAccent(m:String):Color = when(m){
  "Students"->Color(0xFF2457B5)
  "Admissions"->Color(0xFF007C91)
- "Teachers","Homework"->Color(0xFF6941C6)
- "Guardians","Notices"->Color(0xFFBE185D)
+ "Homework"->Color(0xFF8051B5)
+ "Teachers"->Color(0xFF6941C6)
+ "Notices"->Color(0xFFB43E48)
+ "Guardians"->Color(0xFFBE185D)
  "Fees","Collection"->Color(0xFFB45309)
- "Study Materials","Document Library"->Color(0xFF007C91)
- "Exams","Results","Marks Entry","Online MCQ"->Color(0xFF925D0A)
+ "Document Library"->Color(0xFF087C70)
+ "Study Materials"->Color(0xFF007C91)
+ "Online MCQ"->Color(0xFF5145B5)
+ "Exams","Results","Marks Entry"->Color(0xFF925D0A)
  "Attendance","Attendance Entry"->Color(0xFF16803C)
  "Accounts","Academy Settings"->Color(0xFF475569)
- "Classes","Subjects","Batches","Class Routine"->Color(0xFF126C85)
+ "Classes"->Color(0xFF2457B5)
+ "Subjects"->Color(0xFF7950B5)
+ "Batches"->Color(0xFF087C70)
+ "Class Routine"->Color(0xFF126C85)
  "ID Cards"->Color(0xFF5145B5)
  else->Color(0xFF087C70)
 }

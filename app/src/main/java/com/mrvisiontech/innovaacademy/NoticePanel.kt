@@ -76,7 +76,7 @@ import java.util.Locale
    }
   }
  }
- Text("Notice Board",style=MaterialTheme.typography.headlineSmall)
+ ModuleBanner("Notice Board","Announcements • Updates",NoticeAccent)
  if(demo){Text("Demo Mode • Sample Notice");Card{Column(Modifier.padding(12.dp)){Text("Monthly Examination",style=MaterialTheme.typography.titleMedium);Text("Please check the examination schedule.")}};return}
  val active=rows.filter{!it.optBoolean("archived")}
  Text("${active.size} Active • ${active.count{!it.optBoolean("is_read")}} Unread • ${active.count{it.optBoolean("urgent")}} Urgent • ${rows.size-active.size} History",style=MaterialTheme.typography.bodyMedium)
@@ -85,15 +85,15 @@ import java.util.Locale
   OutlinedButton(enabled=!busy,onClick={composing=!composing}){Text(if(composing)"Hide Composer" else "Create Notice")}
   if(composing){
    Box{OutlinedButton(enabled=!busy,onClick={menu=true}){Text(batches.firstOrNull{it.optString("id")==batch}?.optString("name")?:if(role=="admin")"All Academy" else "Select Batch")};DropdownMenu(menu,{menu=false}){if(role=="admin")DropdownMenuItem(text={Text("All Academy")},onClick={batch="";menu=false});batches.forEach{b->DropdownMenuItem(text={Text(b.optString("name"))},onClick={batch=b.getString("id");menu=false})}}}
-   OutlinedTextField(title,{if(it.length<=200)title=it},label={Text("Notice Title")},modifier=Modifier.fillMaxWidth(),enabled=!busy,supportingText={Text("${title.length}/200")})
-   OutlinedTextField(body,{if(it.length<=10000)body=it},label={Text("Message")},modifier=Modifier.fillMaxWidth(),enabled=!busy,minLines=3,supportingText={Text("${body.length}/10000")})
+   OutlinedTextField(title,{if(it.length<=200)title=it},label={Text("Notice Title")},modifier=Modifier.fillMaxWidth(),enabled=!busy,supportingText={Text("${title.length}/200")},shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+   OutlinedTextField(body,{if(it.length<=10000)body=it},label={Text("Message")},modifier=Modifier.fillMaxWidth(),enabled=!busy,minLines=3,supportingText={Text("${body.length}/10000")},shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
    Row{Checkbox(urgent,{urgent=it},enabled=!busy);Text("Urgent Notice",modifier=Modifier.padding(top=12.dp))}
    Button(enabled=!busy&&title.isNotBlank()&&body.isNotBlank()&&(role=="admin"||batch.isNotBlank()),onClick={confirmPublish=true}){Text("Publish Notice")}
   }
  }
  if(confirmPublish){AlertDialog(onDismissRequest={confirmPublish=false},title={Text("Publish Notice?")},text={Text("Send this ${if(urgent)"urgent " else ""}notice to ${batches.firstOrNull{it.optString("id")==batch}?.optString("name")?:"All Academy"}?")},confirmButton={TextButton(enabled=!busy,onClick={confirmPublish=false;task{call("notice_create",JSONObject().put("p_batch",if(batch.isBlank())JSONObject.NULL else batch).put("p_title",title.trim()).put("p_body",body.trim()).put("p_urgent",urgent));title="";body="";urgent=false;composing=false;refresh();msg="Published"}}){Text("Publish")}},dismissButton={TextButton(onClick={confirmPublish=false}){Text("Cancel")}})}
  archiveId?.let{id->AlertDialog(onDismissRequest={archiveId=null},title={Text("Archive Notice?")},text={Text("This notice will be removed from the active board.")},confirmButton={TextButton(enabled=!busy,onClick={archiveId=null;task{call("notice_archive",JSONObject().put("p_id",id));refresh();msg="Archived"}}){Text("Archive")}},dismissButton={TextButton(onClick={archiveId=null}){Text("Cancel")}})}
- OutlinedTextField(search,{search=it},label={Text("Search Title, Message or Batch")},singleLine=true,modifier=Modifier.fillMaxWidth())
+ OutlinedTextField(search,{search=it},label={Text("Search Title, Message or Batch")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("All","Unread","Urgent","Read","History").forEach{f->FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)})}}
  Row{TextButton(enabled=!busy,onClick={task{refresh(true)}}){Text("Refresh")};TextButton(onClick={filter="All";search=""}){Text("Reset")}}
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -117,6 +117,7 @@ import java.util.Locale
     HorizontalDivider()
     val noticeBody=r.optString("body")
     Text(noticeBody,maxLines=if(expanded) Int.MAX_VALUE else 4,overflow=TextOverflow.Ellipsis)
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(2.dp)){
     if(noticeBody.isNotBlank()) TextButton(onClick={expanded=!expanded}){Text(if(expanded)"Show Less" else "Read Full Notice")}
     if(staff && !r.optBoolean("archived")) TextButton(onClick={
      val share=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,"INNOVA ACADEMY\n"+r.optString("title")+"\n"+noticeBody)}
@@ -124,6 +125,7 @@ import java.util.Locale
     }){Text("Share Notice")}
     if(!read)TextButton(enabled=!busy,onClick={task{call("notice_read",JSONObject().put("p_id",r.getString("id")));refresh()}}){Text("Mark as Read")}
     if(r.optBoolean("can_archive")&&!r.optBoolean("archived"))TextButton(enabled=!busy,onClick={archiveId=r.getString("id")}){Text("Archive")}
+    }
    }
   }
  }}

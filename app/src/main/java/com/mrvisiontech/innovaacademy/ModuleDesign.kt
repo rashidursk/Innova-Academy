@@ -21,9 +21,12 @@ internal val AttendanceAccent = Color(0xFF147447)
 internal val FeeAccent = Color(0xFF9A4C08)
 
 @Composable internal fun ModuleBanner(title:String, subtitle:String, accent:Color){
- Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(accent,androidx.compose.ui.graphics.lerp(accent,Color.Black,0.22f))),RoundedCornerShape(24.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
- Text(title,color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
- Text(subtitle,color=Color.White,style=MaterialTheme.typography.bodyMedium)
+ Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(accent,androidx.compose.ui.graphics.lerp(accent,Color.Black,0.22f))),RoundedCornerShape(18.dp)).padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+ Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+ Text(title,color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+ Text(subtitle,color=Color.White,style=MaterialTheme.typography.bodySmall)
+ }
+ Box(Modifier.size(38.dp).background(Color.White.copy(alpha=0.15f),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){Icon(Icons.Filled.School,null,tint=Color.White,modifier=Modifier.size(24.dp))}
  }
 }
 @Composable internal fun ModuleSection(title:String, subtitle:String=""){
@@ -34,9 +37,9 @@ internal val FeeAccent = Color(0xFF9A4C08)
 }
 @Composable internal fun ModuleMetrics(items:List<Triple<String,String,Color>>){
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
- items.chunked(2).forEach{pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
- pair.forEach{(label,value,accent)->Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh)){
- Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+ items.chunked(if(items.size==3) 3 else 2).forEach{pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+ pair.forEach{(label,value,accent)->Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surface,accent,0.12f))){
+ Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
  Box(Modifier.width(28.dp).height(4.dp).background(accent,RoundedCornerShape(4.dp)))
  Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
  Text(value,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
@@ -47,10 +50,10 @@ internal val FeeAccent = Color(0xFF9A4C08)
 }
 @Composable internal fun ModuleIdentity(name:String,code:String,accent:Color,active:Boolean){
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
- Box(Modifier.size(48.dp).background(accent,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){Text(name.trim().take(1).uppercase().ifBlank{"?"},color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
+ Box(Modifier.size(40.dp).background(accent,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){Text(name.trim().take(1).uppercase().ifBlank{"?"},color=Color.White,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
  Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
  Text(name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
- if(code.isNotBlank()) Text(code,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+ if(code.isNotBlank()) Text(shortDisplayId(code),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
  Text(if(active) "Active" else "Inactive",style=MaterialTheme.typography.labelMedium,color=if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
  }
  }
@@ -78,9 +81,9 @@ internal val SettingsAccent = Color(0xFF475569)
 
 @Composable internal fun AcademyLoading(message:String){
  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh)){
- Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
- Box(Modifier.size(68.dp).background(Brush.linearGradient(listOf(Color(0xFF075985),Color(0xFF006B54))),RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){
- Icon(Icons.Filled.School,null,tint=Color.White,modifier=Modifier.size(36.dp))
+ Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Box(Modifier.size(48.dp).background(Brush.linearGradient(listOf(Color(0xFF075985),Color(0xFF006B54))),RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){
+ Icon(Icons.Filled.School,null,tint=Color.White,modifier=Modifier.size(28.dp))
  }
  Text("INNOVA ACADEMY",fontWeight=FontWeight.Bold)
  Text(message,style=MaterialTheme.typography.bodyMedium)

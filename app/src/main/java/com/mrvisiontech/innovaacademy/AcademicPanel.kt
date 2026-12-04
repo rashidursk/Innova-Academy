@@ -34,12 +34,12 @@ fun AcademicPanel(kind:String,demo:Boolean,close:()->Unit,api:(String,String?)->
  fun task(action:suspend ()->Unit){if(busy)return;busy=true;status="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){status="Operation failed. Check database migration and refresh."}finally{busy=false}}}
  LaunchedEffect(Unit){task{reload()}}
  if(promotion){SessionPromotion(rows,api){promotion=false};return}
- HorizontalDivider();Text(kind,style=MaterialTheme.typography.headlineSmall)
+ ModuleBanner(kind,"Academic Management",when(kind){"Classes"->StudentAccent;"Subjects"->TeacherAccent;else->RoutineAccent})
  if(kind=="Batches" && !demo && !form) OutlinedButton(enabled=!busy,onClick={promotion=true}){Text("Session Promotion")}
  if(demo) Text("Demo only • temporary records; class linking requires cloud")
  if(form){
  if(kind=="Batches" && editing.isBlank()) Text("Create a separate batch for a new academic session. Existing student links and records are not copied.",style=MaterialTheme.typography.bodySmall)
- fields.forEachIndexed{i,f->OutlinedTextField(values[i],{values[i]=it},label={Text(f.replace('_',' ').replaceFirstChar{it.uppercase()})},modifier=Modifier.fillMaxWidth(),enabled=!busy)}
+ fields.forEachIndexed{i,f->OutlinedTextField(values[i],{values[i]=it},label={Text(f.replace('_',' ').replaceFirstChar{it.uppercase()})},modifier=Modifier.fillMaxWidth(),enabled=!busy,shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))}
  if(kind=="Batches" && editing.isBlank()) {
  val sessions=rows.map{it.optString("session")}.filter{it.isNotBlank()}.distinct().sortedDescending()
  if(sessions.isNotEmpty()) AcademyChoice("Existing Session",values[1],sessions,!busy){values[1]=it}
@@ -60,7 +60,7 @@ fun AcademicPanel(kind:String,demo:Boolean,close:()->Unit,api:(String,String?)->
  }
  if(kind=="Batches")Text("Total Listed Capacity: ${rows.filter{it.optBoolean("active")}.sumOf{it.optInt("capacity").toLong()}}")
  }}
- OutlinedTextField(query,{query=it},label={Text("Search $kind")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+ OutlinedTextField(query,{query=it},label={Text("Search $kind")},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  AcademyChoice("Status",statusFilter,listOf("All","Active","Inactive"),!busy){statusFilter=it}
  if(kind=="Batches"){
   if(!demo)Box(Modifier.fillMaxWidth()){
@@ -75,7 +75,7 @@ fun AcademicPanel(kind:String,demo:Boolean,close:()->Unit,api:(String,String?)->
  Text("Showing ${visible.size} of ${rows.size}")
  if(visible.isEmpty()&&!busy)Text("No Matching Records")
  Row{Button(enabled=!busy,onClick={editing="";classId="";values.indices.forEach{values[it]=""};active=true;form=true}){Text("Add")};TextButton(enabled=!busy,onClick={task{reload()}}){Text("Refresh")}}
- visible.forEach{r->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(r.optString("name"));Text(if(r.optBoolean("active"))"Active" else "Inactive");if(kind=="Batches"){Text("Class: ${className(r.optString("class_id")).ifBlank{if(demo)"Demo" else "Unknown"}}") ;Text(r.optString("code"));Text("${r.optString("session")} • ${r.optString("timing")}");Text("Capacity: ${r.optString("capacity")} • Fee: ${r.optString("monthly_fee")}")};TextButton(enabled=!busy,onClick={editing=r.getString("id");classId=r.optString("class_id");fields.forEachIndexed{i,f->values[i]=r.optString(f)};active=r.optBoolean("active");form=true}){Text("Edit")}
+ visible.forEach{r->ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){ModuleIdentity(r.optString("name"),"",RoutineAccent,r.optBoolean("active"));if(kind=="Batches"){Text("Class: ${className(r.optString("class_id")).ifBlank{if(demo)"Demo" else "Unknown"}}") ;Text(r.optString("code"));Text("${r.optString("session")} • ${r.optString("timing")}");Text("Capacity: ${r.optString("capacity")} • Fee: ${r.optString("monthly_fee")}")};TextButton(enabled=!busy,onClick={editing=r.getString("id");classId=r.optString("class_id");fields.forEachIndexed{i,f->values[i]=r.optString(f)};active=r.optBoolean("active");form=true}){Text("Edit")}
  if(kind=="Batches") TextButton(enabled=!busy,onClick={
  editing="";classId=r.optString("class_id");fields.forEachIndexed{i,f->values[i]=if(f=="session") "" else r.optString(f)};active=true;form=true
  }){Text("Copy to New Session")}

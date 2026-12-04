@@ -15,7 +15,7 @@ import java.util.Locale
  LaunchedEffect(Unit){refresh()}
  ModuleBanner("Monthly Reports","Academy Performance • Attendance • Finance",ReportAccent)
  if(demo)Text("DEMO • Illustrative figures only")
- OutlinedTextField(month,{month=it},label={Text("Month (YYYY-MM)")},enabled=!busy,modifier=Modifier.fillMaxWidth())
+ OutlinedTextField(month,{month=it},label={Text("Month (YYYY-MM)")},singleLine=true,isError=runCatching{YearMonth.parse(month)}.isFailure,enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(enabled=!busy,onClick={month=YearMonth.now().toString();refresh()}){Text("This Month")};TextButton(enabled=!busy,onClick={month=YearMonth.now().minusMonths(1).toString();refresh()}){Text("Last Month")}}
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(enabled=!busy&&runCatching{YearMonth.parse(month)}.isSuccess,onClick={month=YearMonth.parse(month).minusMonths(1).toString();refresh()}){Text("Previous")};OutlinedButton(enabled=!busy&&runCatching{YearMonth.parse(month)}.isSuccess,onClick={month=YearMonth.parse(month).plusMonths(1).toString();refresh()}){Text("Next")}}
  Button(enabled=!busy&&runCatching{YearMonth.parse(month)}.isSuccess,onClick={refresh()}){Text("Load Report")}
@@ -32,7 +32,7 @@ import java.util.Locale
  if(net>0){val ratio=(paid/net).coerceIn(0.0,1.0);Text("Fee Recovery: "+String.format(Locale.ENGLISH,"%.1f%%",paid/net*100));LinearProgressIndicator(progress={ratio.toFloat()},modifier=Modifier.fillMaxWidth(),color=AttendanceAccent)}
  ModuleSection("Examination Summary")
  ModuleMetrics(metrics.takeLast(2).map{(label,k)->Triple(label,d.optString(k),ExamAccent)})
- Text("Attendance Records",style=MaterialTheme.typography.titleMedium);val total=listOf("present","late","absent","leave").sumOf{d.optInt(it)};listOf("present","late","absent","leave").forEach{k->Text("${k.replaceFirstChar{it.uppercase()}}: ${d.optInt(k)}");LinearProgressIndicator(progress={if(total==0)0f else d.optInt(k).toFloat()/total},modifier=Modifier.fillMaxWidth(),color=when(k){"present"->AttendanceAccent;"late"->ExamAccent;"absent"->GuardianAccent;else->StudentAccent})};if(total==0)Text("No attendance records") else Text("Present or Late: "+String.format(Locale.ENGLISH,"%.1f%%",100.0*(d.optInt("present")+d.optInt("late"))/total))
+ ModuleSection("Attendance Records");val total=listOf("present","late","absent","leave").sumOf{d.optInt(it)};ModuleMetrics(listOf(Triple("Present",d.optString("present"),AttendanceAccent),Triple("Late",d.optString("late"),ExamAccent),Triple("Absent",d.optString("absent"),GuardianAccent),Triple("Leave",d.optString("leave"),StudentAccent)));listOf("present","late","absent","leave").forEach{k->Text("${k.replaceFirstChar{it.uppercase()}}: ${d.optInt(k)}");LinearProgressIndicator(progress={if(total==0)0f else d.optInt(k).toFloat()/total},modifier=Modifier.fillMaxWidth(),color=when(k){"present"->AttendanceAccent;"late"->ExamAccent;"absent"->GuardianAccent;else->StudentAccent})};if(total==0)Text("No attendance records") else Text("Present or Late: "+String.format(Locale.ENGLISH,"%.1f%%",100.0*(d.optInt("present")+d.optInt("late"))/total))
  key(loaded){MonthlyReportExport(d,loaded,demo)}
  }
 }

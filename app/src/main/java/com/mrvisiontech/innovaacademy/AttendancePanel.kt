@@ -36,7 +36,7 @@ import java.time.LocalDate
  if(batches.isEmpty()&&!busy)Text("No allocated batches")
  ModuleSection("Select Batch & Date")
  ModulePicker("Batch",batches.map{it.optString("id") to it.optString("name")},batch,!busy){id->if(batch!=id)change{batch=id;clearRoster()}}
- OutlinedTextField(day,{value->if(value!=day)change{day=value;clearRoster()}},label={Text("Date (YYYY-MM-DD)")},enabled=!busy,singleLine=true)
+ ScheduleDate("Attendance Date",day,!busy){value->if(value!=day)change{day=value;clearRoster()}}
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){TextButton(enabled=!busy,onClick={change{day=LocalDate.now().toString();clearRoster()}}){Text("Today")};TextButton(enabled=!busy,onClick={change{day=LocalDate.now().minusDays(1).toString();clearRoster()}}){Text("Yesterday")}}
  val validDay=runCatching{LocalDate.parse(day)<=LocalDate.now()}.getOrDefault(false)
  if(!validDay)Text("Enter a valid date, not in the future",color=MaterialTheme.colorScheme.error)
@@ -53,13 +53,13 @@ import java.time.LocalDate
  ModuleMetrics(listOf(Triple("Present",summary.count{it=="Present"}.toString(),AttendanceAccent),Triple("Absent",summary.count{it=="Absent"}.toString(),GuardianAccent),Triple("Late",summary.count{it=="Late"}.toString(),FeeAccent),Triple("Leave",summary.count{it=="Leave"}.toString(),StudentAccent)))
  if(entry){Text("Unmarked: ${summary.count{it !in statuses}}");LinearProgressIndicator(progress={summary.count{it in statuses}.toFloat()/summary.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())}
  }}
- OutlinedTextField(search,{search=it},label={Text("Search Student")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
+ OutlinedTextField(search,{search=it},label={Text("Search Student")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  (listOf("All")+statuses+if(entry)listOf("Unmarked") else emptyList()).chunked(3).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){pair.forEach{s->FilterChip(selected=filter==s,onClick={filter=s},enabled=!busy,label={Text(s)})}}}
  if(!entry){
- OutlinedTextField(fromDay,{fromDay=it},label={Text("From Date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
- OutlinedTextField(toDay,{toDay=it},label={Text("To Date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+ OutlinedTextField(fromDay,{fromDay=it},label={Text("From Date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+ OutlinedTextField(toDay,{toDay=it},label={Text("To Date (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  if(!rangeValid)Text("Invalid Date Range",color=MaterialTheme.colorScheme.error)
- OutlinedTextField(historyDay,{historyDay=it},label={Text("Date / Month (YYYY-MM-DD / YYYY-MM)")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
+ OutlinedTextField(historyDay,{historyDay=it},label={Text("Date / Month (YYYY-MM-DD / YYYY-MM)")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={historyDay=LocalDate.now().toString()}){Text("Today")};TextButton(onClick={historyDay=LocalDate.now().minusDays(1).toString()}){Text("Yesterday")};TextButton(onClick={historyDay=LocalDate.now().toString().take(7)}){Text("This Month")}}
  ModulePicker("Batch",(listOf("All")+rows.map{it.optString("batch")}.distinct().sorted()).map{it to it},historyBatch,!busy){historyBatch=it}
  ModulePicker("Sort By",listOf("Newest First","Oldest First","Student Name").map{it to it},historySort,!busy){historySort=it}
@@ -81,8 +81,8 @@ import java.time.LocalDate
  Text("Showing ${minOf(pageLimit,visible.size)} of ${visible.size} matching records (${rows.size} loaded)")
  if(visible.isEmpty())Text("No matching records")
  visible.take(pageLimit).forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
- Text(r.optString("name"),style=MaterialTheme.typography.titleMedium)
- if(entry){val id=r.getString("id");statuses.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){pair.forEach{s->FilterChip(selected=marks[id]==s,onClick={marks[id]=s},enabled=!busy,label={Text(s)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=when(s){"Present"->AttendanceAccent;"Absent"->GuardianAccent;"Late"->FeeAccent;else->StudentAccent},selectedLabelColor=androidx.compose.ui.graphics.Color.White))}}}}else {Text("${r.optString("day")} • ${r.optString("batch")}");val s=r.optString("status");ModuleTag(s,when(s){"Present"->AttendanceAccent;"Absent"->GuardianAccent;"Late"->FeeAccent;else->StudentAccent})}
+ ModuleRecord(r.optString("name"),if(entry) "Attendance Status" else r.optString("batch"),AttendanceAccent)
+ if(entry){val id=r.getString("id");statuses.chunked(2).forEach{pair->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){pair.forEach{s->FilterChip(selected=marks[id]==s,onClick={marks[id]=s},enabled=!busy,label={Text(s)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=when(s){"Present"->AttendanceAccent;"Absent"->GuardianAccent;"Late"->FeeAccent;else->StudentAccent},selectedLabelColor=androidx.compose.ui.graphics.Color.White))}}}}else {Text(r.optString("day"),style=MaterialTheme.typography.bodySmall);val s=r.optString("status");ModuleTag(s,when(s){"Present"->AttendanceAccent;"Absent"->GuardianAccent;"Late"->FeeAccent;else->StudentAccent})}
  }}}
  if(visible.size>pageLimit)TextButton(onClick={pageLimit+=25}){Text("Show 25 More")}
  if(entry)Button(enabled=!busy&&dirty&&loadedDay==day&&loadedBatch==batch&&rows.all{marks[it.getString("id")] in statuses},onClick={val data=JSONArray();rows.forEach{data.put(JSONObject().put("id",it.getString("id")).put("status",marks[it.getString("id")]))};task{withContext(Dispatchers.IO){api("/rest/v1/rpc/save_attendance",JSONObject().put("p_batch",batch).put("p_day",day).put("p_rows",data).toString())};original.clear();original.putAll(marks);message="Attendance saved"}}){Text("Save Attendance")}

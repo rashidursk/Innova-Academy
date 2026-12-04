@@ -1,0 +1,1 @@
+v2.5.3: Native date/time dialogs for exam, routine and MCQ. MCQ uses Asia/Kolkata and preserves offset timestamps. Full/pass marks and routine times side by side. No SQL changes. Android build not tested.

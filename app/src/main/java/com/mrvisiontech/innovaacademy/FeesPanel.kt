@@ -51,7 +51,7 @@ import java.math.BigDecimal
  val currentMonth=YearMonth.now(ZoneId.of("Asia/Kolkata")).toString()
  val collected=remember(rows,currentMonth){rows.flatMap{r->items(r.optJSONArray("payments")?:JSONArray())}.filter{paymentMonth(it)==currentMonth}}
  val monthCharges=remember(rows,currentMonth){rows.filter{it.optString("period").take(7)==currentMonth}}
- Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
  Text("Monthly Accounts • $currentMonth",style=MaterialTheme.typography.titleMedium)
  ModuleMetrics(listOf(Triple("Collected This Month",formatted(collected.fold(BigDecimal.ZERO){a,p->a+money(p,"amount")}),AttendanceAccent),Triple("Current Fee Dues",formatted(monthCharges.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}),FeeAccent)))
  Text("${collected.size} Payments • ${monthCharges.count{money(it,"due")>BigDecimal.ZERO}} Outstanding Charges",style=MaterialTheme.typography.bodySmall)
@@ -66,7 +66,7 @@ import java.math.BigDecimal
  val months=(0L..5L).map{current.minusMonths(it).toString()}.reversed()
  val monthly=months.map{m->m to allPayments.filter{paymentMonth(it)==m}.fold(BigDecimal.ZERO){a,p->a+money(p,"amount")}}
  val peak=monthly.maxOfOrNull{it.second}?:BigDecimal.ZERO
- Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
  Text("Financial Analytics",style=MaterialTheme.typography.titleLarge)
  Text("Loaded Records • Payment Dates in IST",style=MaterialTheme.typography.bodySmall)
  ModuleMetrics(listOf(Triple("Total Collection","₹${allPayments.fold(BigDecimal.ZERO){a,p->a+money(p,"amount")}}",AttendanceAccent),Triple("Outstanding","₹${rows.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}}",FeeAccent)))
@@ -84,8 +84,8 @@ import java.math.BigDecimal
  }
  if(historyMode){
  Text("Payment History",style=MaterialTheme.typography.titleMedium)
- OutlinedTextField(receiptSearch,{receiptSearch=it},label={Text("Student or Receipt Number")},singleLine=true,modifier=Modifier.fillMaxWidth())
- OutlinedTextField(historyMonth,{historyMonth=it},label={Text("Payment Month (YYYY-MM, IST)")},singleLine=true,isError=historyMonth.isNotBlank()&&runCatching{YearMonth.parse(historyMonth.trim())}.isFailure,modifier=Modifier.fillMaxWidth())
+ OutlinedTextField(receiptSearch,{receiptSearch=it},label={Text("Student or Receipt Number")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+ OutlinedTextField(historyMonth,{historyMonth=it},label={Text("Payment Month (YYYY-MM, IST)")},singleLine=true,isError=historyMonth.isNotBlank()&&runCatching{YearMonth.parse(historyMonth.trim())}.isFailure,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  Row{TextButton(onClick={historyMonth=YearMonth.now(ZoneId.of("Asia/Kolkata")).toString()}){Text("This Month")};TextButton(onClick={historyMonth=YearMonth.now(ZoneId.of("Asia/Kolkata")).minusMonths(1).toString()}){Text("Last Month")}}
  FeeChoice("Payment Method",listOf("All","Cash","UPI","Bank").map{it to it},historyMethod,!busy){historyMethod=it}
  FeeChoice("Sort By",listOf("Newest First","Oldest First","Highest Amount","Student Name").map{it to it},historySort,!busy){historySort=it}
@@ -101,11 +101,11 @@ import java.math.BigDecimal
  Text("Fee Overview",style=MaterialTheme.typography.titleMedium)
  ModuleMetrics(listOf(Triple("Charges",formatted(scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"amount")}),StudentAccent),Triple("Discount",formatted(scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"discount")}),TeacherAccent),Triple("Received",formatted(scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"paid")}),AttendanceAccent),Triple("Outstanding",formatted(scoped.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}),FeeAccent)))
  Text("Previous Month Dues: ₹${scoped.filter{pastDue(it)}.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}}")
- Text("Paid: ${scoped.count{status(it)=="Paid"}}  •  Partial: ${scoped.count{status(it)=="Partial"}}  •  Unpaid: ${scoped.count{status(it)=="Unpaid"}}")
+ ModuleMetrics(listOf(Triple("Paid",scoped.count{status(it)=="Paid"}.toString(),AttendanceAccent),Triple("Partial",scoped.count{status(it)=="Partial"}.toString(),FeeAccent),Triple("Unpaid",scoped.count{status(it)=="Unpaid"}.toString(),GuardianAccent)))
  Text("Totals by fee month, not payment date; loaded records only",style=MaterialTheme.typography.bodySmall)
  }}
- OutlinedTextField(search,{search=it},label={Text("Search Student")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
- OutlinedTextField(monthFilter,{monthFilter=it},label={Text("Fee Month (YYYY-MM)")},singleLine=true,isError=!validMonth,modifier=Modifier.fillMaxWidth(),enabled=!busy)
+ OutlinedTextField(search,{search=it},label={Text("Search Student")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+ OutlinedTextField(monthFilter,{monthFilter=it},label={Text("Fee Month (YYYY-MM)")},singleLine=true,isError=!validMonth,modifier=Modifier.fillMaxWidth(),enabled=!busy,shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  Row{TextButton(enabled=!busy,onClick={monthFilter=YearMonth.now().toString()}){Text("This Month")};TextButton(enabled=!busy,onClick={monthFilter=YearMonth.now().minusMonths(1).toString()}){Text("Last Month")}}
  FeeChoice("Fee Type",listOf("All","Monthly","Admission").map{it to it},kindFilter,!busy){kindFilter=it}
  FeeChoice("Payment Status",listOf("All","Paid","Partial","Unpaid").map{it to it},statusFilter,!busy){statusFilter=it}
@@ -117,9 +117,9 @@ import java.math.BigDecimal
  ModuleSection("Create Fee Charge","Select a student and enter the fee details")
  FeeChoice("Student",students.map{it.getString("id") to it.getString("name")},student,!busy){student=it;amount=students.first{r->r.getString("id")==it}.optString("monthly_fee")}
  FeeChoice("Type",listOf("Monthly","Admission").map{it to it},kind,!busy){kind=it}
- OutlinedTextField(period,{period=it},label={Text("Fee Month (YYYY-MM)")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth())
- OutlinedTextField(amount,{amount=it},label={Text("Amount (INR)")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal))
- OutlinedTextField(discount,{discount=it},label={Text("Discount / Scholarship")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal))
+ OutlinedTextField(period,{period=it},label={Text("Fee Month (YYYY-MM)")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+ OutlinedTextField(amount,{amount=it},label={Text("Amount (INR)")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+ OutlinedTextField(discount,{discount=it},label={Text("Discount / Scholarship")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  Button(enabled=!busy&&student.isNotBlank()&&runCatching{YearMonth.parse(period);val a=BigDecimal(amount);val d=BigDecimal(discount);a>BigDecimal.ZERO&&d>=BigDecimal.ZERO&&d<=a&&a.scale()<=2&&d.scale()<=2}.getOrDefault(false),onClick={task{call("fee_create",JSONObject().put("p_student",student).put("p_period",YearMonth.parse(period).atDay(1).toString()).put("p_kind",kind).put("p_amount",amount).put("p_discount",discount));refresh();msg="Charge saved"}}){Text("Create Charge")}
  if(charge.isNotEmpty()||pending!=null){ModuleSection("Record Payment","Review the outstanding balance before collecting")
  val selectedCharge=rows.firstOrNull{it.optString("id")==charge}
@@ -127,10 +127,12 @@ import java.math.BigDecimal
  Text("${selectedCharge?.optString("name").orEmpty()} • Outstanding ₹$due")
  val validPayment=runCatching{val p=BigDecimal(payment);p>BigDecimal.ZERO&&p<=due&&p.scale()<=2}.getOrDefault(false)
  if(pending==null&&!validPayment)Text("Enter a positive amount no greater than the outstanding balance",color=MaterialTheme.colorScheme.error)
+ Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
  TextButton(enabled=!busy&&pending==null,onClick={payment=due.toPlainString()}){Text("Pay Full Balance")}
  TextButton(enabled=!busy&&pending==null,onClick={charge="";payment=""}){Text("Cancel Collection")}
+ }
 
- OutlinedTextField(payment,{payment=it},label={Text("Payment Amount (INR)")},enabled=!busy&&pending==null,singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal))
+ OutlinedTextField(payment,{payment=it},label={Text("Payment Amount (INR)")},enabled=!busy&&pending==null,singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal),shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
  FeeChoice("Method",listOf("Cash","UPI","Bank").map{it to it},method,!busy&&pending==null){method=it}
  Button(enabled=!busy&&(pending!=null||validPayment),onClick={confirmPayment=pending?:JSONObject().put("p_id",paymentId).put("p_charge",charge).put("p_amount",payment).put("p_method",method)}){Text(if(pending==null)"Review Payment" else "Retry Same Payment")}
  if(pending!=null)Text("Payment result uncertain. Retry the same request before leaving this screen.",color=MaterialTheme.colorScheme.error)
@@ -141,7 +143,7 @@ import java.math.BigDecimal
  Text("Showing ${minOf(visible.size,ledgerLimit)} of ${visible.size} matching charges (${rows.size} loaded)")
  if(!demo) FinancialPdfExport("Fee Ledger",listOf("Fee Month: ${monthFilter.ifBlank{"All"}} • Type: $kindFilter • Status: $statusFilter","Search: ${search.ifBlank{"All"}} • Due Only: $dueOnly • Previous Dues: $pastDueOnly","Charges: INR ${visible.fold(BigDecimal.ZERO){a,r->a+money(r,"amount")}}","Discount / Scholarship: INR ${visible.fold(BigDecimal.ZERO){a,r->a+money(r,"discount")}}","Received: INR ${visible.fold(BigDecimal.ZERO){a,r->a+money(r,"paid")}}","Outstanding: INR ${visible.fold(BigDecimal.ZERO){a,r->a+money(r,"due")}}"),visible.map{r->"${r.optString("name")} | ${r.optString("period")} | ${r.optString("kind")} | Fee ${money(r,"amount")} | Discount ${money(r,"discount")} | Paid ${money(r,"paid")} | Due ${money(r,"due")}"},busy,recordLabel="Fee charges")
  if(visible.isEmpty()&&!busy&&!demo)Text("No matching fee charges")
- visible.take(ledgerLimit).forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(status(r),style=MaterialTheme.typography.labelLarge);if(pastDue(r))Text("Previous Month Due",color=MaterialTheme.colorScheme.error);Text("${r.optString("name")} • ${r.optString("period")} • ${r.optString("kind")}");Text("Fee ₹${r.optString("amount")} | Discount ₹${r.optString("discount")}");Text("Paid ₹${r.optString("paid")} | Due ₹${r.optString("due")}");if(admin&&money(r,"due")>BigDecimal.ZERO)TextButton(onClick={val clipboard=context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Fee reminder","INNOVA ACADEMY: Fee reminder for ${r.optString("name")}, ${r.optString("period").take(7)}. Outstanding balance: ₹${money(r,"due")}. Please contact the academy for payment."));msg="Reminder copied"}){Text("Copy Fee Reminder")};if(admin&&money(r,"due")>BigDecimal.ZERO)TextButton(enabled=!busy&&pending==null,onClick={charge=r.getString("id");payment=r.optString("due")}){Text("Collect payment")};items(r.optJSONArray("payments")?:JSONArray()).forEach{p->Text("${p.optString("receipt")}\n₹${p.optString("amount")} • ${p.optString("method")} • ${p.optString("date")}");key(p.optString("receipt")){ReceiptExport(r,p,contact=receiptContact)}}}}}
+ visible.take(ledgerLimit).forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){ModuleTag(status(r),when(status(r)){"Paid"->AttendanceAccent;"Partial"->FeeAccent;else->GuardianAccent});if(pastDue(r))Text("Previous Month Due",color=MaterialTheme.colorScheme.error);Text("${r.optString("name")} • ${r.optString("period")} • ${r.optString("kind")}");Text("Fee ${formatted(money(r,"amount"))} | Discount ${formatted(money(r,"discount"))}");Text("Paid ${formatted(money(r,"paid"))} | Due ${formatted(money(r,"due"))}");if(admin&&money(r,"due")>BigDecimal.ZERO)TextButton(onClick={val clipboard=context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Fee reminder","INNOVA ACADEMY: Fee reminder for ${r.optString("name")}, ${r.optString("period").take(7)}. Outstanding balance: ₹${money(r,"due")}. Please contact the academy for payment."));msg="Reminder copied"}){Text("Copy Fee Reminder")};if(admin&&money(r,"due")>BigDecimal.ZERO)TextButton(enabled=!busy&&pending==null,onClick={charge=r.getString("id");payment=r.optString("due")}){Text("Collect payment")};items(r.optJSONArray("payments")?:JSONArray()).forEach{p->Text("${shortDisplayId(p.optString("receipt"))}\n${formatted(money(p,"amount"))} • ${p.optString("method")} • ${displayPaymentDate(p.optString("date"))}",style=MaterialTheme.typography.bodySmall);key(p.optString("receipt")){ReceiptExport(r,p,contact=receiptContact)}}}}}
  if(visible.size>ledgerLimit)TextButton(onClick={ledgerLimit+=25}){Text("Show More Charges (${visible.size-ledgerLimit} remaining)")}
  }
  newReceipt?.let{(r,p)->ReceiptExport(r,p,true,receiptContact){newReceipt=null}}
