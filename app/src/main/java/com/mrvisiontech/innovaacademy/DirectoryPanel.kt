@@ -98,6 +98,7 @@ fun DirectoryPanel(teacher:Boolean,demo:Boolean,close:()->Unit,api:(String,Strin
  Text(if(r.optBoolean("active")) "Active Record" else "Inactive Record")
  TextButton(enabled=!busy,onClick={editing=r.getString("id");fields.forEachIndexed{i,k->values[i]=r.optString(k)};active=r.optBoolean("active");original=values.toList();originalActive=active;profile=null;form=true}){Text("Edit Profile")}
  }}
+ if(teacher) PersonalDetails("teacher",r.getString("id"),demo,api,r)
  TextButton(onClick={profile=null}){Text("Back to Directory")}
  }else if(linking.isNotBlank()){
  Text("Link Admitted Students");Text("Guardian: ${records.find{it.optString("id")==linking}?.optString("name") ?: ""}");Text("Loaded Linked Children: ${links.count{it.optString("guardian_id")==linking}}") ;OutlinedTextField(studentQuery,{studentQuery=it},label={Text("Search Student")},shape=androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))

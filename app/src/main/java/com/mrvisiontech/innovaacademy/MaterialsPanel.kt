@@ -29,10 +29,10 @@ import javax.net.ssl.HttpsURLConnection
 import java.io.File
 import java.util.UUID
 
-internal fun transfer(base:String,key:String,token:String,path:String,method:String,bytes:ByteArray?=null,mime:String="application/json"):ByteArray {
+internal fun transfer(base:String,key:String,token:String,path:String,method:String,bytes:ByteArray?=null,mime:String="application/json",upsert:Boolean=false):ByteArray {
  val url=URL(base.trim().trimEnd('/')+path);require(url.protocol=="https" && url.host.matches(Regex("[a-zA-Z0-9-]+\\.supabase\\.co")) && url.port==-1 && url.userInfo==null)
  val c=url.openConnection() as HttpsURLConnection
- try { c.instanceFollowRedirects=false;c.useCaches=false;c.setRequestProperty("Cache-Control","no-store");c.connectTimeout=15000;c.readTimeout=30000;c.requestMethod=method;c.setRequestProperty("apikey",key);c.setRequestProperty("Authorization","Bearer $token");if(bytes!=null){c.doOutput=true;c.setRequestProperty("Content-Type",mime);c.outputStream.use{it.write(bytes)}};val status=c.responseCode;if(status !in 200..299)throw HttpFailure(status);return c.inputStream.use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=10485760){"Document exceeds size limit"};out.write(buffer,0,n)};out.toByteArray()} } finally {c.disconnect()}
+ try { c.instanceFollowRedirects=false;c.useCaches=false;c.setRequestProperty("Cache-Control","no-store");c.connectTimeout=15000;c.readTimeout=30000;c.requestMethod=method;c.setRequestProperty("apikey",key);c.setRequestProperty("Authorization","Bearer $token");if(upsert)c.setRequestProperty("x-upsert","true");if(bytes!=null){c.doOutput=true;c.setRequestProperty("Content-Type",mime);c.outputStream.use{it.write(bytes)}};val status=c.responseCode;if(status !in 200..299)throw HttpFailure(status);return c.inputStream.use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=10485760){"Document exceeds size limit"};out.write(buffer,0,n)};out.toByteArray()} } finally {c.disconnect()}
 }
 private data class StudyLocalInfo(val name:String,val size:Long?)
 private fun localInfo(context:android.content.Context,u:Uri):StudyLocalInfo {

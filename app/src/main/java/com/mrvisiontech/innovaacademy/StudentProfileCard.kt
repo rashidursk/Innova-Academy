@@ -56,6 +56,7 @@ fun StudentProfileCard(student:JSONObject,demo:Boolean,busy:Boolean,api:(String,
    if(full>0){Text("Total Marks: $marks / $full");Text("Overall Score: ${marks*100/full}%");LinearProgressIndicator(progress={(marks.toFloat()/full).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())}else Text("No Published Marks Yet")
   }}
  }
+ PersonalDetails("student",id,demo,api,student)
  if(demo) Text("Sample Data Only")
  Button(enabled=!busy,onClick=onEdit){Text("Edit Student Profile")}
  OutlinedButton(enabled=!busy,onClick=onBack){Text("Back To Directory")}

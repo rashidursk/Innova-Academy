@@ -19,6 +19,9 @@ internal fun cleanupStudyTemporaryFiles(cache: File) {
     clean(File(cache, "study-camera"), "capture-", ".jpg", 86400000L)
     clean(cache, "local-study-", ".pdf", 86400000L)
     clean(cache, "study", ".pdf", 86400000L)
+    clean(cache, "private-profile-", ".pdf", 0L)
+    clean(cache, "profile-preview-", ".pdf", 0L)
+    clean(File(cache, "study-camera"), "profile-", ".jpg", 86400000L)
     clean(cache, "receipt-preview-", ".pdf", 86400000L)
     clean(File(cache, "receipt-share"), "receipt-", ".pdf", 86400000L)
 }
